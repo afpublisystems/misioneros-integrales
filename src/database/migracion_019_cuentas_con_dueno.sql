@@ -2,8 +2,9 @@
 -- MIGRACIÓN 019 — Cada cuenta dice de quién es
 -- Misioneros Integrales / CNBV-DIME
 --
--- Hacer respaldo antes y ejecutar UNA SOLA VEZ, después de subir
--- el código que la usa.
+-- Hacer respaldo antes y ejecutar UNA SOLA VEZ, ANTES de subir el
+-- código: el código nuevo lee cuentas.pertenece y falla sin la columna;
+-- el código viejo no la usa, así que correrla primero no rompe nada.
 --
 -- Una cuenta con dueño (CNBV-DIME o coordinador) fija el destino de
 -- recepción de todo ingreso que se cargue en ella: lo que entra a la
