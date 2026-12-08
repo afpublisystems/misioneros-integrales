@@ -594,6 +594,24 @@ class CandidatoController extends Controller {
         ]);
     }
 
+    public function notas(): void {
+        $this->requireAuth('candidato');
+
+        $aspirante = $this->aspirantes->porUsuario($_SESSION['usuario_id']);
+        if (!$aspirante) {
+            $this->redirigir('/candidato/dashboard');
+            return;
+        }
+
+        $this->render('candidato/notas', [
+            'titulo'    => 'Mis Notas',
+            'aspirante' => $aspirante,
+            'notas'     => $aspirante['estatus'] === 'aprobada'
+                ? (new NotaModel())->boletin((int) $aspirante['id'], (int) $aspirante['cohorte'])
+                : [],
+        ]);
+    }
+
     public function subirAbono(): void {
         $this->requireAuth('candidato');
 

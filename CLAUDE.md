@@ -28,7 +28,7 @@ Gestiona registro de candidatos, subida de documentos y evaluación de postulant
 - Nombre local (Docker): `misioneros_integrales_db`
 - Nombre en producción (cPanel): `hosting63201us_misioneros`
 - Conexión: `Database::getConnection()` (Singleton PDO)
-- Migraciones en `src/database/`, se aplican a mano por phpMyAdmin. La última es la 019.
+- Migraciones en `src/database/`, se aplican a mano por phpMyAdmin. La última es la 020.
 
 ## Estructura (producción)
 ```
@@ -68,6 +68,8 @@ public_html/misionerosintegrales.com/
 | `/admin/evangelismo` | EvangelismoController — personas alcanzadas, PIN |
 | `/evangelismo` | EvangelismoController — registro en campo con PIN |
 | `/admin/practicas` | PracticasController — reportes semanales por iglesia e informe imprimible |
+| `/admin/notas` | NotasController — materias por trimestre, notas definitivas y boletín |
+| `/admin/finanzas/cuentas` | AdminController — cuentas con su dueño (CNBV-DIME o coordinador) |
 
 ## Contactos del proyecto
 - José Ramos: 0424-5886540

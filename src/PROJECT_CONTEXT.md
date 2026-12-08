@@ -754,6 +754,23 @@ del web root y fue un bug real en producción.
 
 ---
 
+## MÓDULO DE NOTAS (migración 020)
+
+- `materias`: cohorte + ciclo + trimestre + nombre (único), profesor, orden, activa.
+  La migración trae las 5 del 1er trimestre del Ciclo 1 de la 1ra cohorte.
+- `notas`: una sola nota **definitiva** por materia y misionero (único materia_id +
+  aspirante_id), escala de 1 a 20 con CHECK en la BD; aprueba con 10
+  (`NotaModel::APROBADO`). `actualizado_por` guarda quién la cambió por última vez.
+- `/admin/notas` (NotasController): planilla de todo el trimestre, misioneros
+  (`estatus = 'aprobada'` de la cohorte) en filas y materias en columnas. Se guarda
+  todo junto y en una transacción; si una nota está fuera de escala no se guarda
+  nada. Casilla vacía = borra la nota. Abajo se agregan o editan las materias; una
+  inactiva sale de la planilla y del boletín pero conserva sus notas.
+- Sin parámetros abre el último trimestre que tiene materias.
+- `/admin/notas/boletin?aspirante_id=` hoja imprimible (layout `impresion`, estilos
+  de `informe_estilos.php`) con todas las materias de su cohorte.
+- `/candidato/notas`: el misionero ve solo las suyas, sin editar.
+
 ## CIUDADES DEL ITINERARIO (tabla `sedes`)
 
 Se editan en Admin → Galería → "Editar ciudades" (solo admin): nombre, estado, meses,
