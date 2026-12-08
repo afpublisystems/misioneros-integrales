@@ -491,7 +491,7 @@ crearse en la base de datos.
 | `gastos` | ¿En qué se fue? Con rubro, beneficiario y comprobante |
 | `prestamos` | ¿Qué hay que devolver? Monto, prestamista y saldo vivo |
 | `fondos` | ¿Para qué estaba destinada? Permite decir "de lo que entró para franelas, cuánto queda" |
-| `cuentas` | ¿Dónde está físicamente? Zelle, pago móvil, efectivo USD, efectivo Bs |
+| `cuentas` | ¿Dónde está y de quién es? `pertenece` = `cnbv_dime` o `coordinador` (migración 019) |
 | `cuotas_estudiantes` | ¿Cuánto debe cada participante y cuánto lleva? |
 | `solicitudes_traslado` | ¿Qué pagos se le mandaron a tesorería y en qué van? |
 | `seminario_cargos` | ¿Cuánto hay que pagarle al STBV por cada participante? |
@@ -572,6 +572,15 @@ Lo `por_clasificar` tampoco, hasta que alguien lo clasifique.
 - Ingresos y préstamos piden ese dato en el formulario; el préstamo propone Coordinador.
 - El ingreso espejo de un préstamo hereda el destino y se cambia desde Préstamos.
 - La matrícula que reporta el propio candidato entra como `cnbv_dime`.
+- **Cuentas con dueño (migración 019).** En Finanzas → Cuentas cada cuenta dice si es de la
+  CNBV-DIME o de un coordinador (`cuentas.pertenece`). Si el ingreso o el préstamo se carga
+  en una cuenta con dueño, el destino sale de la cuenta y lo que venga en el formulario se
+  ignora; el JS de `app.js` solo lo refleja en el select. Las cuentas genéricas viejas
+  (Zelle, Pago Móvil…) quedan sin dueño y siguen pidiendo el destino a mano.
+- La pantalla de Cuentas muestra entró / salió por cuenta, pero todavía no descuenta los
+  traslados: eso queda para el informe de conciliación.
+- En la cuenta solo se guardan banco y últimos 4 dígitos; el número completo no va en la BD
+  ni en el repo.
 - El UPDATE que arma la solicitud vuelve a revisar el destino: si uno de los pagos marcados
   ya no es elegible, se revierte la solicitud completa.
 

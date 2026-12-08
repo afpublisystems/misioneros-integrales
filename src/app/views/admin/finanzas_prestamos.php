@@ -211,7 +211,7 @@
                         <select name="cuenta_id">
                             <option value="">Sin especificar</option>
                             <?php foreach ($cuentas as $c): ?>
-                            <option value="<?= $c['id'] ?>"><?= htmlspecialchars($c['nombre']) ?></option>
+                            <option value="<?= $c['id'] ?>" data-pertenece="<?= $c['pertenece'] ?? '' ?>"><?= htmlspecialchars($c['nombre']) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -223,6 +223,7 @@
                         <option value="cnbv_dime">Cuenta / caja CNBV-DIME</option>
                         <option value="por_clasificar">Por clasificar</option>
                     </select>
+                    <span class="fin-nota">Si la cuenta elegida tiene dueño, esto sale de la cuenta.</span>
                 </div>
 
                 <div class="form-grid-3">

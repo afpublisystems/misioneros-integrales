@@ -357,7 +357,7 @@
                         <select name="cuenta_id">
                             <option value="">Sin especificar</option>
                             <?php foreach ($cuentas as $c): ?>
-                            <option value="<?= $c['id'] ?>"><?= htmlspecialchars($c['nombre']) ?></option>
+                            <option value="<?= $c['id'] ?>" data-pertenece="<?= $c['pertenece'] ?? '' ?>"><?= htmlspecialchars($c['nombre']) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -370,7 +370,7 @@
                         <option value="coordinador">Cuenta / efectivo de un coordinador</option>
                         <option value="por_clasificar">Por clasificar</option>
                     </select>
-                    <span class="fin-nota">Independiente del medio de pago. Solo los ingresos recibidos por CNBV-DIME pueden incluirse en solicitudes de traslado.</span>
+                    <span class="fin-nota">Si la cuenta elegida tiene dueño, esto sale de la cuenta. Solo lo que recibe la CNBV-DIME entra en Traslados.</span>
                 </div>
 
                 <div class="form-grid-3">
@@ -506,7 +506,7 @@
                         <select name="cuenta_id">
                             <option value="">Sin especificar</option>
                             <?php foreach ($cuentas as $c): ?>
-                            <option value="<?= $c['id'] ?>"><?= htmlspecialchars($c['nombre']) ?></option>
+                            <option value="<?= $c['id'] ?>" data-pertenece="<?= $c['pertenece'] ?? '' ?>"><?= htmlspecialchars($c['nombre']) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>

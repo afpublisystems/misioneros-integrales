@@ -12,6 +12,7 @@ $secciones = [
     '/admin/finanzas/matriculas'  => ['fa-graduation-cap',       'Matrículas y becas'],
     '/admin/finanzas/prestamos'   => ['fa-hand-holding-dollar',  'Préstamos'],
     '/admin/finanzas/traslados'   => ['fa-money-bill-transfer',  'Traslados'],
+    '/admin/finanzas/cuentas'     => ['fa-building-columns',     'Cuentas'],
     '/admin/finanzas/seminario'   => ['fa-school',               'Seminario'],
     '/admin/finanzas/presupuesto' => ['fa-scale-balanced',       'Presupuesto'],
     '/admin/finanzas/reportes'    => ['fa-file-lines',           'Informes'],

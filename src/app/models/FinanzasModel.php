@@ -24,6 +24,36 @@ class FinanzasModel extends Model {
         return $this->db->query($sql . " ORDER BY orden ASC, nombre ASC")->fetchAll();
     }
 
+    /** Dueño de la cuenta: 'cnbv_dime', 'coordinador' o null si no se ha definido. */
+    public function pertenenciaDeCuenta(int $cuenta_id): ?string {
+        if (!$cuenta_id) return null;
+        $stmt = $this->db->prepare("SELECT pertenece FROM cuentas WHERE id = :id");
+        $stmt->execute([':id' => $cuenta_id]);
+        return $stmt->fetchColumn() ?: null;
+    }
+
+    public function guardarCuenta(array $d, int $id = 0): void {
+        $datos = [
+            'nombre'    => $d['nombre'],
+            'tipo'      => $d['tipo'],
+            'moneda'    => $d['moneda'],
+            'pertenece' => $d['pertenece'],
+            'titular'   => $d['titular'] ?: null,
+            'detalle'   => $d['detalle'] ?: null,
+            'activa'    => $d['activa'],
+            'orden'     => $d['orden'],
+        ];
+        $sets = implode(', ', array_map(fn($k) => "$k = :$k", array_keys($datos)));
+        $cols = implode(', ', array_keys($datos));
+        $vals = implode(', ', array_map(fn($k) => ":$k", array_keys($datos)));
+        if ($id) {
+            $datos['id'] = $id;
+            $this->db->prepare("UPDATE cuentas SET $sets WHERE id = :id")->execute($datos);
+        } else {
+            $this->db->prepare("INSERT INTO cuentas ($cols) VALUES ($vals)")->execute($datos);
+        }
+    }
+
     public function crearFondo(string $nombre, ?string $descripcion, string $tipo = 'especifico'): int {
         return $this->insertar([
             'nombre'      => $nombre,
@@ -91,9 +121,9 @@ class FinanzasModel extends Model {
     /**
      * Cuánto hay en cada cuenta (Zelle, pago móvil, efectivo…)
      */
-    public function resumenPorCuenta(): array {
+    public function resumenPorCuenta(bool $solo_activas = true): array {
         return $this->db->query("
-            SELECT c.id, c.nombre, c.tipo, c.moneda,
+            SELECT c.*,
                    COALESCE((
                        SELECT SUM(i.monto_usd) FROM ingresos i
                        WHERE i.cuenta_id = c.id AND i.estatus = 'confirmado'
@@ -103,8 +133,8 @@ class FinanzasModel extends Model {
                        WHERE g.cuenta_id = c.id AND g.estatus = 'activo'
                    ), 0) AS salidas
             FROM cuentas c
-            WHERE c.activa = 1
-            ORDER BY c.orden ASC
+            " . ($solo_activas ? "WHERE c.activa = 1" : "") . "
+            ORDER BY c.activa DESC, c.orden ASC, c.nombre ASC
         ")->fetchAll();
     }
 

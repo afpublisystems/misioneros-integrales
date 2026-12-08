@@ -223,7 +223,7 @@
                         <select name="cuenta_id">
                             <option value="">Sin especificar</option>
                             <?php foreach ($cuentas as $c): ?>
-                            <option value="<?= $c['id'] ?>"><?= htmlspecialchars($c['nombre']) ?></option>
+                            <option value="<?= $c['id'] ?>" data-pertenece="<?= $c['pertenece'] ?? '' ?>"><?= htmlspecialchars($c['nombre']) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>

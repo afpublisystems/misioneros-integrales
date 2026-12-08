@@ -1523,6 +1523,54 @@ class AdminController extends Controller {
         $this->redirigir('/admin/finanzas');
     }
 
+    // ── GET /admin/finanzas/cuentas ───────────────────────────
+    public function cuentas(): void {
+        $this->requireAdminOEvaluador();
+
+        $this->render('admin/finanzas_cuentas', [
+            'titulo'  => 'Cuentas',
+            'cuentas' => (new FinanzasModel())->resumenPorCuenta(false),
+        ], 'admin');
+    }
+
+    // ── POST /admin/finanzas/cuenta ───────────────────────────
+    public function guardarCuenta(): void {
+        $this->requireAdminOEvaluador();
+
+        $volver = '/admin/finanzas/cuentas';
+        $nombre = trim($_POST['nombre'] ?? '');
+        $tipo   = $_POST['tipo'] ?? '';
+        $moneda = $_POST['moneda'] ?? '';
+        $pertenece = $_POST['pertenece'] ?? '';
+
+        if ($nombre === ''
+            || !in_array($tipo, ['zelle', 'pago_movil', 'transferencia', 'efectivo', 'otro'], true)
+            || !in_array($moneda, ['USD', 'VES'], true)
+            || !in_array($pertenece, ['cnbv_dime', 'coordinador', ''], true)) {
+            $this->flash('error', 'Revisa el nombre, el tipo, la moneda y de quién es la cuenta.');
+            $this->redirigir($volver);
+            return;
+        }
+
+        try {
+            (new FinanzasModel())->guardarCuenta([
+                'nombre'    => $nombre,
+                'tipo'      => $tipo,
+                'moneda'    => $moneda,
+                'pertenece' => $pertenece ?: null,
+                'titular'   => trim($_POST['titular'] ?? ''),
+                'detalle'   => trim($_POST['detalle'] ?? ''),
+                'activa'    => isset($_POST['activa']) ? 1 : 0,
+                'orden'     => max(0, min(127, (int) ($_POST['orden'] ?? 0))),
+            ], (int) ($_POST['id'] ?? 0));
+            $this->flash('exito', 'Cuenta guardada.');
+        } catch (PDOException $e) {
+            $this->flash('error', 'Ya existe una cuenta con ese nombre.');
+        }
+
+        $this->redirigir($volver);
+    }
+
     // ── POST /admin/finanzas/ingreso/editar ───────────────────
     public function editarIngreso(): void {
         $this->requireAdminOEvaluador();
@@ -1546,15 +1594,15 @@ class AdminController extends Controller {
             return;
         }
 
+        $datos = $this->datosIngresoDesdePost($volver);
+        if ($datos === null) return;
+
         if (!empty($actual['solicitud_id'])
-            && ($_POST['destino_recepcion'] ?? '') !== $actual['destino_recepcion']) {
-            $this->flash('error', 'No puedes cambiar quién recibió un ingreso que ya forma parte de una solicitud histórica.');
+            && $datos['destino_recepcion'] !== $actual['destino_recepcion']) {
+            $this->flash('error', 'No puedes cambiar quién recibió un ingreso que ya forma parte de una solicitud de traslado.');
             $this->redirigir($volver);
             return;
         }
-
-        $datos = $this->datosIngresoDesdePost($volver);
-        if ($datos === null) return;
 
         $ingresos->editar($id, $datos);
         $this->flash('exito', 'Ingreso actualizado.');
@@ -1913,7 +1961,8 @@ class AdminController extends Controller {
             return null;
         }
 
-        $destino_recepcion = $_POST['destino_recepcion'] ?? ($origen === 'matricula' ? 'cnbv_dime' : '');
+        $destino_recepcion = (new FinanzasModel())->pertenenciaDeCuenta((int) ($_POST['cuenta_id'] ?? 0))
+            ?? $_POST['destino_recepcion'] ?? ($origen === 'matricula' ? 'cnbv_dime' : '');
         if (!in_array($destino_recepcion, ['cnbv_dime', 'coordinador', 'por_clasificar'], true)) {
             $this->flash('error', 'Selecciona dónde se recibió el dinero.');
             $this->redirigir($volver);
@@ -2018,7 +2067,8 @@ class AdminController extends Controller {
         $concepto    = trim($_POST['concepto'] ?? '');
         $montos      = $this->normalizarMontos($_POST);
 
-        $destino_recepcion = $_POST['destino_recepcion'] ?? 'coordinador';
+        $destino_recepcion = (new FinanzasModel())->pertenenciaDeCuenta((int) ($_POST['cuenta_id'] ?? 0))
+            ?? $_POST['destino_recepcion'] ?? 'coordinador';
         if (!in_array($destino_recepcion, ['cnbv_dime', 'coordinador', 'por_clasificar'], true)) {
             $this->flash('error', 'Selecciona dónde se recibió el préstamo.');
             $this->redirigir($volver);

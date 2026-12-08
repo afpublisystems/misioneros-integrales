@@ -52,6 +52,18 @@ document.addEventListener('DOMContentLoaded', () => {
         tasa.addEventListener('input', recalcular);
     });
 
+    // Una cuenta con dueño decide quién recibió la plata; el servidor lo
+    // aplica igual, esto es para que el formulario no muestre otra cosa.
+    document.querySelectorAll('form').forEach(form => {
+        const cuenta  = form.querySelector('select[name="cuenta_id"]');
+        const destino = form.querySelector('select[name="destino_recepcion"]');
+        if (!cuenta || !destino) return;
+        cuenta.addEventListener('change', () => {
+            const dueno = cuenta.selectedOptions[0]?.dataset.pertenece;
+            if (dueno) destino.value = dueno;
+        });
+    });
+
     // ── Cerrar alertas ──────────────────────────────────────
     document.querySelectorAll('.alerta [data-cerrar]').forEach(btn => {
         btn.addEventListener('click', () => {
