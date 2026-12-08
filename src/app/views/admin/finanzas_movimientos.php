@@ -79,7 +79,7 @@
                 <thead>
                     <tr>
                         <th>Fecha</th><th>Origen</th><th>De quién</th><th>Concepto</th>
-                        <th>Fondo</th><th>Monto</th><th>Estatus</th><th>Comp.</th><th></th>
+                        <th>Fondo</th><th>Recibido por</th><th>Monto</th><th>Estatus</th><th>Comp.</th><th></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -91,6 +91,7 @@
                     <td><?= htmlspecialchars($i['nombre_estudiante'] ?? $i['aportante'] ?? '—') ?></td>
                     <td><?= htmlspecialchars($i['concepto']) ?></td>
                     <td class="texto-muted"><?= htmlspecialchars($i['fondo_nombre'] ?? '—') ?></td>
+                    <td><?= htmlspecialchars(['cnbv_dime' => 'CNBV-DIME', 'coordinador' => 'Coordinador', 'por_clasificar' => 'Por clasificar'][$i['destino_recepcion'] ?? 'por_clasificar'] ?? 'Por clasificar') ?></td>
                     <td style="white-space:nowrap">
                         <strong class="<?= $anul_i ? 'monto-anulado' : '' ?>">$<?= number_format($i['monto_usd'], 2) ?></strong>
                         <?php if (!empty($i['monto_ves'])): ?>
@@ -137,6 +138,7 @@
                                     'aspirante_id' => $i['aspirante_id'],
                                     'fondo_id'     => $i['fondo_id'],
                                     'cuenta_id'    => $i['cuenta_id'],
+                                    'destino_recepcion' => $i['destino_recepcion'] ?? 'por_clasificar',
                                     'aportante'    => $i['aportante'],
                                     'concepto'     => $i['concepto'],
                                     'monto_usd'    => $i['monto_usd'],
@@ -337,7 +339,7 @@
                         </select>
                     </div>
                     <div class="form-grupo">
-                        <label>Entró a</label>
+                        <label>Medio / cuenta de recepción</label>
                         <select name="cuenta_id">
                             <option value="">Sin especificar</option>
                             <?php foreach ($cuentas as $c): ?>
@@ -345,6 +347,16 @@
                             <?php endforeach; ?>
                         </select>
                     </div>
+                </div>
+                <div class="form-grupo">
+                    <label>¿Quién recibió el dinero? <span class="req">*</span></label>
+                    <select name="destino_recepcion" required>
+                        <option value="" disabled selected>— Selecciona quién recibió —</option>
+                        <option value="cnbv_dime">Cuenta / caja CNBV-DIME</option>
+                        <option value="coordinador">Cuenta / efectivo de un coordinador</option>
+                        <option value="por_clasificar">Por clasificar</option>
+                    </select>
+                    <span class="fin-nota">Independiente del medio de pago. Solo los ingresos recibidos por CNBV-DIME pueden incluirse en solicitudes de traslado.</span>
                 </div>
 
                 <div class="form-grid-3">

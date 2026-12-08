@@ -52,6 +52,7 @@ class IngresoModel extends Model {
             'prestamo_id'      => $d['prestamo_id']  ?? null,
             'fondo_id'         => $fondo_id,
             'cuenta_id'        => $d['cuenta_id']    ?: null,
+            'destino_recepcion' => $d['destino_recepcion'] ?? ($d['origen'] === 'matricula' ? 'cnbv_dime' : 'por_clasificar'),
             'aportante'        => $d['aportante']    ?: null,
             'concepto'         => $d['concepto'],
             'monto_usd'        => $d['monto_usd'],
@@ -98,6 +99,7 @@ class IngresoModel extends Model {
             'aspirante_id' => $aspirante_id,
             'fondo_id'     => $fondo_id,
             'cuenta_id'    => $d['cuenta_id'] ?: null,
+            'destino_recepcion' => $d['destino_recepcion'] ?? ($d['origen'] === 'matricula' ? 'cnbv_dime' : 'por_clasificar'),
             'aportante'    => $d['aportante'] ?: null,
             'concepto'     => $d['concepto'],
             'monto_usd'    => $d['monto_usd'],
@@ -319,7 +321,7 @@ class IngresoModel extends Model {
                    f.nombre AS fondo,
                    c.nombre AS cuenta,
                    i.monto_usd, i.monto_ves, i.tasa_cambio,
-                   i.metodo_pago, i.referencia, i.estatus, i.notas
+                   i.metodo_pago, i.referencia, i.estatus, i.notas, i.destino_recepcion
             FROM ingresos i
             LEFT JOIN aspirantes a ON a.id = i.aspirante_id
             LEFT JOIN fondos     f ON f.id = i.fondo_id

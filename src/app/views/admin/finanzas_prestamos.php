@@ -65,6 +65,7 @@
                         <th>Monto</th>
                         <th>Devuelto</th>
                         <th>Falta</th>
+                        <th>Destino</th>
                         <th>Recibido</th>
                         <th>Compromiso</th>
                         <th>Estatus</th>
@@ -98,6 +99,7 @@
                     <td><strong class="<?= $anul_p ? 'monto-anulado' : '' ?>">$<?= number_format($p['monto_usd'], 2) ?></strong></td>
                     <td class="texto-verde">$<?= number_format($devuelto, 2) ?></td>
                     <td class="<?= $falta > 0 ? 'texto-rojo' : 'texto-verde' ?>">$<?= number_format(max($falta, 0), 2) ?></td>
+                    <td><?= htmlspecialchars(['cnbv_dime' => 'CNBV-DIME', 'coordinador' => 'Coordinador', 'por_clasificar' => 'Por clasificar'][$p['destino_recepcion'] ?? 'por_clasificar'] ?? 'Por clasificar') ?></td>
                     <td style="white-space:nowrap"><?= date('d/m/Y', strtotime($p['fecha_prestamo'])) ?></td>
                     <td style="white-space:nowrap" class="<?= $vencido ? 'texto-rojo' : 'texto-muted' ?>">
                         <?= $p['fecha_compromiso'] ? date('d/m/Y', strtotime($p['fecha_compromiso'])) : '—' ?>
@@ -131,6 +133,12 @@
                                     'telefono'         => $p['telefono'],
                                     'concepto'         => $p['concepto'],
                                     'fondo_id'         => $p['fondo_id'],
+                                    'cuenta_id'        => $p['cuenta_id'],
+                                    'destino_recepcion' => $p['destino_recepcion'] ?? 'coordinador',
+                                    'monto_ves'        => $p['monto_ves'],
+                                    'tasa_cambio'      => $p['tasa_cambio'],
+                                    'metodo_pago'      => $p['metodo_pago'],
+                                    'referencia'       => $p['referencia'],
                                     'monto_usd'        => $p['monto_usd'],
                                     'fecha_prestamo'   => $p['fecha_prestamo'],
                                     'fecha_compromiso' => $p['fecha_compromiso'],
@@ -207,6 +215,14 @@
                             <?php endforeach; ?>
                         </select>
                     </div>
+                </div>
+                <div class="form-grupo">
+                    <label>¿Quién recibió el préstamo? <span class="req">*</span></label>
+                    <select name="destino_recepcion" required>
+                        <option value="coordinador" selected>Cuenta / efectivo de un coordinador</option>
+                        <option value="cnbv_dime">Cuenta / caja CNBV-DIME</option>
+                        <option value="por_clasificar">Por clasificar</option>
+                    </select>
                 </div>
 
                 <div class="form-grid-3">

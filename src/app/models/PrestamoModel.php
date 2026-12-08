@@ -19,6 +19,8 @@ class PrestamoModel extends Model {
      * Registra el préstamo y su ingreso a caja
      */
     public function registrar(array $d, int $usuario_id): int {
+        $this->db->beginTransaction();
+        try {
         $id = $this->insertar([
             'prestamista'      => $d['prestamista'],
             'telefono'         => $d['telefono'] ?: null,
@@ -37,6 +39,7 @@ class PrestamoModel extends Model {
             'prestamo_id'    => $id,
             'fondo_id'       => $d['fondo_id'] ?: null,
             'cuenta_id'      => $d['cuenta_id'] ?: null,
+            'destino_recepcion' => $d['destino_recepcion'] ?? 'coordinador',
             'aportante'      => $d['prestamista'],
             'concepto'       => 'Préstamo: ' . $d['concepto'],
             'monto_usd'      => $d['monto_usd'],
@@ -51,7 +54,12 @@ class PrestamoModel extends Model {
             'notas'          => null,
         ]);
 
+        $this->db->commit();
         return $id;
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            throw $e;
+        }
     }
 
     /**
@@ -62,7 +70,8 @@ class PrestamoModel extends Model {
      */
     public function editar(int $id, array $d): bool {
         if (!$this->porId($id)) return false;
-
+        $this->db->beginTransaction();
+        try {
         $this->actualizar($id, [
             'prestamista'      => $d['prestamista'],
             'telefono'         => $d['telefono'] ?: null,
@@ -79,6 +88,7 @@ class PrestamoModel extends Model {
             SET fecha       = :fecha,
                 fondo_id    = :fondo,
                 cuenta_id   = :cuenta,
+                destino_recepcion = :destino,
                 aportante   = :aportante,
                 concepto    = :concepto,
                 monto_usd   = :monto,
@@ -91,6 +101,7 @@ class PrestamoModel extends Model {
             ':fecha'     => $d['fecha_prestamo'],
             ':fondo'     => $d['fondo_id']  ?: null,
             ':cuenta'    => $d['cuenta_id'] ?: null,
+            ':destino'   => $d['destino_recepcion'] ?? 'coordinador',
             ':aportante' => $d['prestamista'],
             ':concepto'  => 'Préstamo: ' . $d['concepto'],
             ':monto'     => $d['monto_usd'],
@@ -102,7 +113,12 @@ class PrestamoModel extends Model {
         ]);
 
         $this->actualizarEstatus($id);
+        $this->db->commit();
         return true;
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            throw $e;
+        }
     }
 
     /**
@@ -182,12 +198,14 @@ class PrestamoModel extends Model {
     public function listar(): array {
         return $this->db->query("
             SELECT p.*,
+                   i.destino_recepcion, i.cuenta_id, i.metodo_pago, i.monto_ves, i.tasa_cambio, i.referencia,
                    f.nombre AS fondo_nombre,
                    COALESCE((
                        SELECT SUM(g.monto_usd) FROM gastos g
                        WHERE g.prestamo_id = p.id AND g.estatus = 'activo'
                    ), 0) AS devuelto_usd
             FROM prestamos p
+            LEFT JOIN ingresos i ON i.prestamo_id = p.id AND i.origen = 'prestamo'
             LEFT JOIN fondos f ON f.id = p.fondo_id
             ORDER BY p.estatus = 'anulado' ASC, p.estatus = 'activo' DESC, p.fecha_prestamo DESC
         ")->fetchAll();

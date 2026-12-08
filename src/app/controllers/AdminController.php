@@ -1545,6 +1545,13 @@ class AdminController extends Controller {
             return;
         }
 
+        if (!empty($actual['solicitud_id'])
+            && ($_POST['destino_recepcion'] ?? '') !== $actual['destino_recepcion']) {
+            $this->flash('error', 'No puedes cambiar quién recibió un ingreso que ya forma parte de una solicitud histórica.');
+            $this->redirigir($volver);
+            return;
+        }
+
         $datos = $this->datosIngresoDesdePost($volver);
         if ($datos === null) return;
 
@@ -1905,6 +1912,13 @@ class AdminController extends Controller {
             return null;
         }
 
+        $destino_recepcion = $_POST['destino_recepcion'] ?? ($origen === 'matricula' ? 'cnbv_dime' : '');
+        if (!in_array($destino_recepcion, ['cnbv_dime', 'coordinador', 'por_clasificar'], true)) {
+            $this->flash('error', 'Selecciona dónde se recibió el dinero.');
+            $this->redirigir($volver);
+            return null;
+        }
+
         $aspirante_id = $origen === 'matricula' ? (int) ($_POST['aspirante_id'] ?? 0) : 0;
         if ($origen === 'matricula' && !$aspirante_id) {
             $this->flash('error', 'Indica de qué participante es la matrícula.');
@@ -1928,6 +1942,7 @@ class AdminController extends Controller {
             'aspirante_id'     => $aspirante_id ?: null,
             'fondo_id'         => (int) ($_POST['fondo_id']  ?? 0),
             'cuenta_id'        => (int) ($_POST['cuenta_id'] ?? 0),
+            'destino_recepcion' => $destino_recepcion,
             'aportante'        => trim($_POST['aportante'] ?? ''),
             'concepto'         => $concepto,
             'monto_usd'        => $montos['monto_usd'],
@@ -2002,6 +2017,13 @@ class AdminController extends Controller {
         $concepto    = trim($_POST['concepto'] ?? '');
         $montos      = $this->normalizarMontos($_POST);
 
+        $destino_recepcion = $_POST['destino_recepcion'] ?? 'coordinador';
+        if (!in_array($destino_recepcion, ['cnbv_dime', 'coordinador', 'por_clasificar'], true)) {
+            $this->flash('error', 'Selecciona dónde se recibió el préstamo.');
+            $this->redirigir($volver);
+            return null;
+        }
+
         if ($prestamista === '' || $concepto === '' || $montos['monto_usd'] <= 0) {
             $this->flash('error', 'Quién prestó, para qué y cuánto son obligatorios.');
             $this->redirigir($volver);
@@ -2014,6 +2036,7 @@ class AdminController extends Controller {
             'concepto'         => $concepto,
             'fondo_id'         => (int) ($_POST['fondo_id']  ?? 0),
             'cuenta_id'        => (int) ($_POST['cuenta_id'] ?? 0),
+            'destino_recepcion' => $destino_recepcion,
             'monto_usd'        => $montos['monto_usd'],
             'monto_ves'        => $montos['monto_ves'],
             'tasa_cambio'      => $montos['tasa'],

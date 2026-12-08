@@ -31,7 +31,7 @@ class TrasladoModel extends Model {
      * Filtros opcionales: desde, hasta, cuenta_id, origen.
      */
     public function ingresosSinReportar(array $filtros = []): array {
-        $where  = ["i.estatus = 'confirmado'", 'i.solicitud_id IS NULL'];
+        $where  = ["i.estatus = 'confirmado'", 'i.solicitud_id IS NULL', "i.destino_recepcion = 'cnbv_dime'"];
         $params = [];
 
         if (!empty($filtros['desde'])) {
@@ -97,8 +97,13 @@ class TrasladoModel extends Model {
                 WHERE id IN ($marcadores)
                   AND solicitud_id IS NULL
                   AND estatus = 'confirmado'
+                  AND destino_recepcion = 'cnbv_dime'
             ");
             $stmt->execute(array_merge([$id], $ids));
+            if ($stmt->rowCount() !== count($ids)) {
+                $this->db->rollBack();
+                return 0;
+            }
 
             $this->db->commit();
             return $id;
@@ -270,7 +275,7 @@ class TrasladoModel extends Model {
                    COALESCE(SUM(monto_usd), 0) AS usd,
                    COALESCE(SUM(monto_ves), 0) AS ves
             FROM ingresos
-            WHERE estatus = 'confirmado' AND solicitud_id IS NULL
+            WHERE estatus = 'confirmado' AND solicitud_id IS NULL AND destino_recepcion = 'cnbv_dime'
         ")->fetch();
 
         return [

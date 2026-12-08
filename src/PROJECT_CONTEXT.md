@@ -563,6 +563,18 @@ El circuito, en **Finanzas → Traslados**:
 4. Según responda tesorería, se mueve el estado: `enviada` → `verificada` →
    `trasladada`. `anulada` la deja registrada pero devuelve sus pagos a la lista.
 
+**Solo entra lo que recibió la CNBV-DIME** (migración 018). La cuenta o el método de pago
+no dicen quién tiene la plata: eso lo guarda `ingresos.destino_recepcion`, que puede ser
+`cnbv_dime`, `coordinador` o `por_clasificar` (el valor por defecto). Lo que recibió un
+coordinador sigue contando en los informes generales, pero nunca aparece en Traslados.
+Lo `por_clasificar` tampoco, hasta que alguien lo clasifique.
+
+- Ingresos y préstamos piden ese dato en el formulario; el préstamo propone Coordinador.
+- El ingreso espejo de un préstamo hereda el destino y se cambia desde Préstamos.
+- La matrícula que reporta el propio candidato entra como `cnbv_dime`.
+- El UPDATE que arma la solicitud vuelve a revisar el destino: si uno de los pagos marcados
+  ya no es elegible, se revierte la solicitud completa.
+
 **Un pago solo puede estar en una solicitud.** Lo garantiza `ingresos.solicitud_id`, que
 el UPDATE solo escribe si está en NULL y el ingreso está confirmado: si alguien lo
 reportó mientras se llenaba el formulario, ese pago no entra y los demás sí.
