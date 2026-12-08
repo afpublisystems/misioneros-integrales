@@ -34,6 +34,9 @@
         <section class="admin-panel" style="margin-bottom:1.5rem">
             <form method="GET" action="/admin/finanzas/movimientos" style="padding:1.25rem">
                 <input type="hidden" name="tab" value="<?= htmlspecialchars($tab) ?>">
+                <?php if ($filtros['aspirante_id']): ?>
+                <input type="hidden" name="aspirante_id" value="<?= $filtros['aspirante_id'] ?>">
+                <?php endif; ?>
                 <div class="form-grid-3">
                     <div class="form-grupo">
                         <label>Fondo</label>
@@ -65,7 +68,18 @@
         <!-- Ingresos ───────────────────────────────────────── -->
         <section class="admin-panel" style="margin-bottom:1.5rem">
             <div class="admin-panel__header">
-                <h2><i class="fas fa-arrow-down texto-verde"></i> Ingresos</h2>
+                <?php
+                $del_participante = '';
+                foreach ($filtros['aspirante_id'] ? $aprobados : [] as $a) {
+                    if ((int) $a['id'] === $filtros['aspirante_id']) {
+                        $del_participante = $a['nombres'] . ' ' . $a['apellidos'];
+                    }
+                }
+                ?>
+                <h2><i class="fas fa-arrow-down texto-verde"></i> Ingresos<?= $filtros['aspirante_id'] ? ' de ' . htmlspecialchars($del_participante ?: 'este participante') : '' ?></h2>
+                <?php if ($filtros['aspirante_id']): ?>
+                <a href="/admin/finanzas/movimientos" class="btn btn--xs btn--outline">Ver todos</a>
+                <?php endif; ?>
                 <span class="badge badge--neutro">
                     $<?= number_format(array_sum(array_map(fn($i) => $i['estatus'] === 'confirmado' ? (float)$i['monto_usd'] : 0, $ingresos)), 2) ?>
                 </span>

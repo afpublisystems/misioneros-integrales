@@ -36,6 +36,22 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // ── Bs ÷ tasa → USD en los formularios de finanzas ──────
+    // El servidor hace la misma cuenta; esto es para que se vea antes de guardar.
+    document.querySelectorAll('form').forEach(form => {
+        const usd  = form.querySelector('input[type="number"][name="monto_usd"]');
+        const ves  = form.querySelector('input[type="number"][name="monto_ves"]');
+        const tasa = form.querySelector('input[type="number"][name="tasa_cambio"]');
+        if (!usd || !ves || !tasa) return;
+
+        const recalcular = () => {
+            const bs = parseFloat(ves.value), t = parseFloat(tasa.value);
+            if (bs > 0 && t > 0) usd.value = (bs / t).toFixed(2);
+        };
+        ves.addEventListener('input', recalcular);
+        tasa.addEventListener('input', recalcular);
+    });
+
     // ── Cerrar alertas ──────────────────────────────────────
     document.querySelectorAll('.alerta [data-cerrar]').forEach(btn => {
         btn.addEventListener('click', () => {

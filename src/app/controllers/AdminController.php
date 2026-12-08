@@ -1069,6 +1069,7 @@ class AdminController extends Controller {
             'fondo_id'  => $_GET['fondo_id']  ?? '',
             'desde'     => $_GET['desde']     ?? '',
             'hasta'     => $_GET['hasta']     ?? '',
+            'aspirante_id' => (int) ($_GET['aspirante_id'] ?? 0),
         ];
 
         $this->render('admin/finanzas_movimientos', [
@@ -2290,7 +2291,9 @@ class AdminController extends Controller {
         $ves  = (float) ($post['monto_ves']   ?? 0);
         $tasa = (float) ($post['tasa_cambio'] ?? 0);
 
-        if ($usd <= 0 && $ves > 0 && $tasa > 0) {
+        // Con Bs y tasa, los dólares salen de ahí aunque venga un USD cargado:
+        // al editar, el USD viejo llega precargado y tapaba la tasa corregida.
+        if ($ves > 0 && $tasa > 0) {
             $usd = round($ves / $tasa, 2);
         }
 

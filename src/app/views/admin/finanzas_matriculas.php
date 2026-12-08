@@ -139,6 +139,10 @@
                             <i class="fas fa-dollar-sign"></i>
                         </button>
                         <?php endif; ?>
+                        <a class="btn btn--xs btn--outline" title="Ver y corregir sus pagos"
+                           href="/admin/finanzas/movimientos?aspirante_id=<?= $r['aspirante_id'] ?>">
+                            <i class="fas fa-pen-to-square"></i>
+                        </a>
                         <button class="btn btn--xs btn--outline" title="Ver cuotas" onclick="verCuotas(<?= $r['aspirante_id'] ?>)">
                             <i class="fas fa-list"></i>
                         </button>

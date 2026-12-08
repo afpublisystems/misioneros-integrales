@@ -246,6 +246,10 @@ class IngresoModel extends Model {
             $where[] = 'i.origen = :origen';
             $params[':origen'] = $filtros['origen'];
         }
+        if (!empty($filtros['aspirante_id'])) {
+            $where[] = 'i.aspirante_id = :asp';
+            $params[':asp'] = (int) $filtros['aspirante_id'];
+        }
         if (!empty($filtros['fondo_id'])) {
             $where[] = 'i.fondo_id = :fondo';
             $params[':fondo'] = (int) $filtros['fondo_id'];
