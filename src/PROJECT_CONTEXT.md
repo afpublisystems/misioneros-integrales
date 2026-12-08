@@ -771,6 +771,18 @@ del web root y fue un bug real en producción.
   de `informe_estilos.php`) con todas las materias de su cohorte.
 - `/candidato/notas`: el misionero ve solo las suyas, sin editar.
 
+## COORDINADORES (migración 021)
+
+- Tabla `coordinadores`: nombres, apellidos, cargo, foto, presentación, ciudad, estado,
+  iglesia, pastor, años en el ministerio, formación y trayectoria (una por línea),
+  teléfono, correo, orden, activo. La migración trae a José Ramos y Yohanna García de Ramos;
+  el resto se llena desde `/admin/coordinadores`.
+- Foto en `public/uploads/coordinadores/` (la protege el `.htaccess` de `public/uploads`),
+  validada por tipo real con finfo, máx. 5 MB; al cambiarla se borra la anterior.
+- `/admin/coordinadores/ficha?id=` ficha imprimible para aliados y donantes. Comparte
+  estilos con la ficha de postulante en `partials/ficha_estilos.php`. Las secciones vacías
+  no salen en la ficha; la pantalla avisa qué le falta a cada uno.
+
 ## CIUDADES DEL ITINERARIO (tabla `sedes`)
 
 Se editan en Admin → Galería → "Editar ciudades" (solo admin): nombre, estado, meses,

@@ -140,6 +140,8 @@ $rutas = [
         '/admin/practicas/cierre'    => ['PracticasController', 'cierre'],
         '/admin/notas'               => ['NotasController', 'index'],
         '/admin/notas/boletin'       => ['NotasController', 'boletin'],
+        '/admin/coordinadores'       => ['CoordinadoresController', 'index'],
+        '/admin/coordinadores/ficha' => ['CoordinadoresController', 'ficha'],
         // Candidato — pagos
         '/candidato/pagos'      => ['CandidatoController', 'pagos'],
         '/candidato/notas'      => ['CandidatoController', 'notas'],
@@ -189,6 +191,7 @@ $rutas = [
         '/admin/practicas/eliminar'   => ['PracticasController', 'eliminar'],
         '/admin/notas'                => ['NotasController', 'guardar'],
         '/admin/notas/materia'        => ['NotasController', 'guardarMateria'],
+        '/admin/coordinadores'        => ['CoordinadoresController', 'guardar'],
         '/evangelismo'                => ['EvangelismoController', 'registrarPublico'],
         '/gastos'                     => ['AdminController', 'registrarGastoEnlace'],
         '/admin/caja/enlace'          => ['AdminController', 'gestionarEnlaceCaja'],

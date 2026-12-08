@@ -39,3 +39,6 @@
 
 # Informes semanales de prácticas (nombres de personas alcanzadas, no van al repo)
 /informes/
+
+# Fotos de los coordinadores (se suben desde el panel en producción)
+/src/public/uploads/coordinadores/

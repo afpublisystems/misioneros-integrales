@@ -42,6 +42,9 @@
         <a href="/admin/notas" class="admin-nav__item <?= str_starts_with($uri, '/admin/notas') ? 'activo' : '' ?>">
             <i class="fas fa-graduation-cap"></i> Notas
         </a>
+        <a href="/admin/coordinadores" class="admin-nav__item <?= str_starts_with($uri, '/admin/coordinadores') ? 'activo' : '' ?>">
+            <i class="fas fa-id-badge"></i> Coordinadores
+        </a>
         <?php if ($_SESSION['usuario_rol'] === 'admin'): ?>
         <a href="/admin/galeria" class="admin-nav__item <?= $uri === '/admin/galeria' ? 'activo' : '' ?>">
             <i class="fas fa-images"></i> Galería
