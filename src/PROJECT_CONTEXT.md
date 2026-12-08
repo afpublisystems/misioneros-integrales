@@ -771,6 +771,15 @@ del web root y fue un bug real en producción.
   de `informe_estilos.php`) con todas las materias de su cohorte.
 - `/candidato/notas`: el misionero ve solo las suyas, sin editar.
 
+## FICHAS DE POSTULANTES Y MISIONEROS
+
+- `/admin/candidatos?ver=ID&ficha=1` una ficha; `/admin/candidatos?fichas=1&cohorte=1` las
+  de todos los aprobados de la cohorte (botón «Fichas de los misioneros» en Candidatos),
+  una hoja carta cada una.
+- No muestra nada del test vocacional. Al aprobado se le titula «Ficha del misionero /
+  de la misionera» y no lleva las etapas de selección; al postulante sí.
+- Medida: ~745 px de alto contra ~979 px útiles de una hoja carta con 10 mm de margen.
+
 ## COORDINADORES (migración 021)
 
 - Tabla `coordinadores`: nombres, apellidos, cargo, foto, presentación, ciudad, estado,

@@ -22,6 +22,10 @@
                    target="_blank" class="btn btn--outline btn--sm" title="Listado imprimible / PDF">
                     <i class="fas fa-print"></i> Imprimir listado
                 </a>
+                <a href="/admin/candidatos?fichas=1&cohorte=1" target="_blank"
+                   class="btn btn--outline btn--sm" title="Una hoja por misionero, lista para imprimir o PDF">
+                    <i class="fas fa-id-card"></i> Fichas de los misioneros
+                </a>
                 <a href="/admin/candidatos?exportar=1<?= $filtro_estatus ? '&estatus='.urlencode($filtro_estatus) : '' ?>"
                    class="btn btn--outline btn--sm" title="Descargar lista como CSV">
                     <i class="fas fa-file-csv"></i> Exportar CSV

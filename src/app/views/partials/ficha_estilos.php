@@ -116,14 +116,6 @@
     .dato__label { color: var(--gris); font-size: .74rem; text-transform: uppercase; letter-spacing: .5px; }
     .dato__val { font-weight: 600; color: #222; }
 
-    /* Perfil vocacional */
-    .dim { margin-bottom: .55rem; }
-    .dim__top { display: flex; justify-content: space-between; font-size: .83rem; margin-bottom: .2rem; }
-    .dim__bar { height: 8px; background: var(--verde-light); border-radius: 5px; overflow: hidden; }
-    .dim__fill { height: 100%; background: var(--verde); border-radius: 5px; }
-    .fortalezas { margin-top: .8rem; font-size: .85rem; }
-    .fortalezas strong { color: var(--verde-dark); }
-
     /* Proceso */
     .proceso { display: grid; grid-template-columns: repeat(5, 1fr); gap: .5rem; }
     .etapa { text-align: center; font-size: .72rem; }
@@ -145,11 +137,19 @@
     }
     .ficha-pie a { color: #fff; }
 
+    /* Cada ficha es una sola hoja: tamaño carta, márgenes cortos y
+       el contenido apretado lo justo para que no se pase a una segunda. */
+    @page { size: letter; margin: 10mm; }
     @media print {
-        body { background: #fff; }
+        body { background: #fff; font-size: 12px; }
         .toolbar { display: none; }
-        .hoja { box-shadow: none; margin: 0; max-width: 100%; }
+        .hoja { box-shadow: none; margin: 0; max-width: 100%; page-break-inside: avoid; }
+        .hoja + .hoja { page-break-before: always; }
         .seccion, .identidad { page-break-inside: avoid; }
+        .ficha-head { padding: 1rem 1.5rem; }
+        .identidad { padding: 1.1rem 1.5rem .9rem; }
+        .seccion { padding: .8rem 1.5rem; }
+        .ficha-pie { padding: .7rem 1.5rem; }
     }
     @media (max-width: 640px) {
         .datos-grid { grid-template-columns: 1fr; }

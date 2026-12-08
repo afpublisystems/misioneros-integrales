@@ -89,6 +89,11 @@ class AdminController extends Controller {
             return;
         }
 
+        if (isset($_GET['fichas'])) {
+            $this->fichasMisioneros();
+            return;
+        }
+
         // Si viene ?exportar=1, generar CSV
         if (isset($_GET['exportar'])) {
             $this->exportarCSV();
@@ -322,7 +327,37 @@ class AdminController extends Controller {
     public function fichaCandidato(): void {
         $this->requireAdminOEvaluador();
 
-        $id = (int) ($_GET['ver'] ?? 0);
+        $ficha = $this->datosFicha((int) ($_GET['ver'] ?? 0));
+        if (!$ficha) {
+            $this->redirigir('/admin/candidatos');
+            return;
+        }
+        $this->renderParcial('admin/ficha_candidato', [
+            'fichas' => [$ficha],
+            'volver' => '/admin/candidatos?ver=' . $ficha['aspirante']['id'],
+        ]);
+    }
+
+    // ── GET /admin/candidatos?fichas=1&cohorte=N — una hoja por misionero ──
+    public function fichasMisioneros(): void {
+        $this->requireAdminOEvaluador();
+
+        $cohorte = max(1, (int) ($_GET['cohorte'] ?? 1));
+        $stmt = Database::getConnection()->prepare("
+            SELECT id FROM aspirantes
+            WHERE estatus = 'aprobada' AND cohorte = :c
+            ORDER BY apellidos, nombres
+        ");
+        $stmt->execute([':c' => $cohorte]);
+
+        $this->renderParcial('admin/ficha_candidato', [
+            'fichas' => array_filter(array_map([$this, 'datosFicha'], $stmt->fetchAll(PDO::FETCH_COLUMN))),
+            'volver' => '/admin/candidatos?estatus=aprobada&cohorte=' . $cohorte,
+        ]);
+    }
+
+    /** Aspirante, foto y etapas del proceso para armar su ficha. */
+    private function datosFicha(int $id): ?array {
         $db = Database::getConnection();
 
         $stmt = $db->prepare("
@@ -333,42 +368,22 @@ class AdminController extends Controller {
         ");
         $stmt->execute([':id' => $id]);
         $aspirante = $stmt->fetch();
-
-        if (!$aspirante) {
-            $this->redirigir('/admin/candidatos');
-            return;
-        }
+        if (!$aspirante) return null;
 
         // Foto del aspirante (documento tipo foto_personal)
         require_once APP_PATH . '/models/DocumentoModel.php';
-        $docModel = new DocumentoModel();
-        $foto     = $docModel->porTipo($id, 'foto_personal');
-        $foto_ruta = ($foto && str_starts_with($foto['mime_type'] ?? '', 'image/'))
-            ? '/' . ltrim($foto['ruta'], '/')
-            : null;
+        $foto = (new DocumentoModel())->porTipo($id, 'foto_personal');
 
-        // Flujo del proceso
-        $stmt2 = $db->prepare("SELECT * FROM flujo_proceso WHERE aspirante_id = :id ORDER BY etapa");
-        $stmt2->execute([':id' => $id]);
-        $flujo = $stmt2->fetchAll();
+        $stmt = $db->prepare("SELECT * FROM flujo_proceso WHERE aspirante_id = :id ORDER BY etapa");
+        $stmt->execute([':id' => $id]);
 
-        // Perfil vocacional (si el test está completado)
-        $stmt3 = $db->prepare("SELECT * FROM test_vocacional WHERE aspirante_id = ? LIMIT 1");
-        $stmt3->execute([$id]);
-        $test = $stmt3->fetch() ?: null;
-
-        $scoring = null;
-        if ($test && !empty($test['completado']) && !empty($test['respuestas'])) {
-            $respuestas = json_decode($test['respuestas'], true) ?: [];
-            $scoring = TestScorer::calcular($respuestas);
-        }
-
-        $this->renderParcial('admin/ficha_candidato', [
+        return [
             'aspirante' => $aspirante,
-            'foto_ruta' => $foto_ruta,
-            'flujo'     => $flujo,
-            'scoring'   => $scoring,
-        ]);
+            'foto_ruta' => ($foto && str_starts_with($foto['mime_type'] ?? '', 'image/'))
+                ? '/' . ltrim($foto['ruta'], '/')
+                : null,
+            'flujo'     => $stmt->fetchAll(),
+        ];
     }
 
     // ── GET /admin/candidatos?ver=ID&test=1 — ver test vocacional ──

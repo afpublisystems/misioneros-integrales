@@ -1,8 +1,9 @@
 <?php
 /**
- * Ficha de Postulante — hoja imprimible / exportable a PDF
+ * Ficha de Postulante / Misionero — hoja imprimible / exportable a PDF
  * Pensada para compartir con aliados y personas que quieran apoyar.
  * Se renderiza sin layout (renderParcial): es un documento HTML completo.
+ * Recibe una o varias fichas; cada una ocupa una sola hoja.
  */
 
 // ── Etiquetas legibles ────────────────────────────────────────
@@ -26,6 +27,29 @@ $estatus_label = [
     'aprobado' => 'Aprobado', 'rechazado' => 'No aprobado',
 ];
 
+?>
+<?php
+$titulo_doc = count($fichas) === 1
+    ? 'Ficha — ' . trim($fichas[0]['aspirante']['nombres'] . ' ' . $fichas[0]['aspirante']['apellidos'])
+    : 'Fichas de los misioneros';
+?>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title><?= htmlspecialchars($titulo_doc) ?></title>
+<?php include __DIR__ . '/../partials/ficha_estilos.php'; ?>
+</head>
+<body>
+
+<div class="toolbar">
+    <button class="btn-print" onclick="window.print()">🖨 Imprimir / Guardar PDF</button>
+    <a class="btn-back" href="<?= htmlspecialchars($volver) ?>">← Volver</a>
+</div>
+
+<?php foreach ($fichas as ['aspirante' => $aspirante, 'foto_ruta' => $foto_ruta, 'flujo' => $flujo]):
+$es_misionero = $aspirante['estatus'] === 'aprobada';
 // Indexar flujo por etapa
 $flujo_idx = [];
 foreach ($flujo as $f) { $flujo_idx[$f['etapa']] = $f; }
@@ -52,28 +76,13 @@ if (!empty($aspirante['compromiso_movilidad'])) {
 }
 $resumen = implode(' ', $frases);
 ?>
-<!DOCTYPE html>
-<html lang="es">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Ficha de Postulante — <?= htmlspecialchars($nombre_completo) ?></title>
-<?php include __DIR__ . '/../partials/ficha_estilos.php'; ?>
-</head>
-<body>
-
-<div class="toolbar">
-    <button class="btn-print" onclick="window.print()">🖨 Imprimir / Guardar PDF</button>
-    <a class="btn-back" href="/admin/candidatos?ver=<?= $aspirante['id'] ?>">← Volver al detalle</a>
-</div>
-
 <div class="hoja">
 
     <!-- Encabezado institucional -->
     <div class="ficha-head">
         <img src="/public/assets/logos/logo-mi-w.png" alt="Misioneros Integrales" class="ficha-head__logo">
         <div class="ficha-head__txt">
-            <h1>FICHA DE POSTULANTE</h1>
+            <h1><?= $es_misionero ? ($g === 'a' ? 'FICHA DE LA MISIONERA' : 'FICHA DEL MISIONERO') : 'FICHA DE POSTULANTE' ?></h1>
             <p>Programa de Formación Misioneros Integrales · CNBV / DIME</p>
         </div>
         <div class="ficha-head__num">
@@ -101,7 +110,7 @@ $resumen = implode(' ', $frases);
                 <span class="chip"><?= (int)$aspirante['hijos'] ?> hijo<?= $aspirante['hijos'] == 1 ? '' : 's' ?></span>
                 <span class="chip"><?= $nivel[$aspirante['nivel_academico']] ?? $aspirante['nivel_academico'] ?></span>
             </div>
-            <span class="badge-estatus"><?= ucfirst(str_replace('_', ' ', $aspirante['estatus'])) ?></span>
+            <span class="badge-estatus"><?= $es_misionero ? 'Misioner' . $g . ' · ' . (int) $aspirante['cohorte'] . 'ª cohorte' : ucfirst(str_replace('_', ' ', $aspirante['estatus'])) ?></span>
         </div>
     </div>
 
@@ -133,28 +142,8 @@ $resumen = implode(' ', $frases);
         </div>
     </div>
 
-    <!-- Perfil vocacional -->
-    <?php if ($scoring): ?>
-    <div class="seccion">
-        <div class="seccion__titulo">Perfil vocacional (test de aptitudes)</div>
-        <?php foreach ($scoring['dimensiones'] as $dim): if ($dim['score'] === null) continue; ?>
-        <div class="dim">
-            <div class="dim__top">
-                <span><?= htmlspecialchars($dim['nombre']) ?></span>
-                <span><strong><?= $dim['score'] ?>%</strong></span>
-            </div>
-            <div class="dim__bar"><div class="dim__fill" style="width:<?= $dim['score'] ?>%"></div></div>
-        </div>
-        <?php endforeach; ?>
-        <?php if (!empty($scoring['fortalezas'])): ?>
-        <div class="fortalezas">
-            <strong>Fortalezas:</strong> <?= htmlspecialchars(implode(', ', $scoring['fortalezas'])) ?>
-        </div>
-        <?php endif; ?>
-    </div>
-    <?php endif; ?>
-
-    <!-- Estado del proceso -->
+    <!-- Estado del proceso: al misionero ya admitido no le hace falta -->
+    <?php if (!$es_misionero): ?>
     <div class="seccion">
         <div class="seccion__titulo">Estado del proceso de selección</div>
         <div class="proceso">
@@ -168,6 +157,7 @@ $resumen = implode(' ', $frases);
             <?php $n++; endforeach; ?>
         </div>
     </div>
+    <?php endif; ?>
 
     <!-- Pie -->
     <div class="ficha-pie">
@@ -176,6 +166,11 @@ $resumen = implode(' ', $frases);
     </div>
 
 </div>
+<?php endforeach; ?>
+
+<?php if (!$fichas): ?>
+<p style="text-align:center;margin:2rem">No hay misioneros aprobados en esta cohorte.</p>
+<?php endif; ?>
 
 </body>
 </html>
