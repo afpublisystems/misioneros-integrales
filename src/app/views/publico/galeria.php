@@ -15,8 +15,24 @@ $fecha_txt = function (?string $f, bool $con_dia) use ($meses): string {
 
 <?php if (!$album): ?>
 <!-- ═══════════════════════════════════════════════
-     HERO
+     PORTADA: el álbum destacado con su foto
 ═══════════════════════════════════════════════ -->
+<?php if ($portada): ?>
+<section class="gal-portada">
+    <img class="gal-portada__foto" src="<?= htmlspecialchars($portada['portada_grande']) ?>" alt="" fetchpriority="high">
+    <div class="gal-portada__velo"></div>
+    <div class="container gal-portada__contenido">
+        <span class="gal-hero__etiqueta">Galería · Misioneros Integrales</span>
+        <h1 class="gal-portada__titulo">Lo que estamos viviendo,<br><em>ciudad por ciudad</em></h1>
+        <a href="/galeria?album=<?= $portada['id'] ?>" class="gal-portada__album">
+            <span class="gal-portada__album-label"><?= $portada['destacado'] ? 'Álbum destacado' : 'Lo más reciente' ?></span>
+            <strong><?= htmlspecialchars($portada['titulo']) ?></strong>
+            <span><?= htmlspecialchars($portada['sede_nombre']) ?><?= $portada['fecha'] ? ' · ' . $fecha_txt($portada['fecha'], true) : '' ?></span>
+            <span class="gal-portada__ver">Ver el álbum <i class="fas fa-arrow-right"></i></span>
+        </a>
+    </div>
+</section>
+<?php else: ?>
 <section class="gal-hero">
     <div class="gal-hero__overlay"></div>
     <div class="gal-hero__content">
@@ -25,6 +41,7 @@ $fecha_txt = function (?string $f, bool $con_dia) use ($meses): string {
         <p class="gal-hero__sub">Fotos y videos del programa, ciudad por ciudad</p>
     </div>
 </section>
+<?php endif; ?>
 
 <section class="seccion" style="padding-top:2.5rem;">
     <div class="container">
@@ -43,38 +60,54 @@ $fecha_txt = function (?string $f, bool $con_dia) use ($meses): string {
         </div>
         <?php else: ?>
 
-        <?php $con_albumes = array_unique(array_column($albumes, 'sede_id')); ?>
-        <?php if (count($con_albumes) > 1): ?>
-        <div class="gal-filtros">
-            <button class="gal-filtro activo" data-sede="todas">Todas las ciudades</button>
-            <?php foreach ($sedes as $sede): if (!in_array($sede['id'], $con_albumes)) continue; ?>
-            <button class="gal-filtro" data-sede="<?= $sede['id'] ?>"><?= htmlspecialchars($sede['nombre']) ?></button>
+        <?php
+        $por_sede = [];
+        foreach ($sedes as $sede) {
+            $de_sede = array_values(array_filter($albumes, fn($a) => $a['sede_id'] == $sede['id']));
+            if ($de_sede) $por_sede[] = [$sede, $de_sede];
+        }
+        ?>
+        <?php if (count($por_sede) > 1): ?>
+        <nav class="gal-saltos" aria-label="Ciudades">
+            <?php foreach ($por_sede as [$sede]): ?>
+            <a href="#ciudad-<?= $sede['id'] ?>"><?= htmlspecialchars($sede['nombre']) ?></a>
             <?php endforeach; ?>
-        </div>
+        </nav>
         <?php endif; ?>
 
-        <div class="alb-grid">
-            <?php foreach ($albumes as $a): ?>
-            <a href="/galeria?album=<?= $a['id'] ?>" class="alb-card" data-sede="<?= $a['sede_id'] ?>">
-                <div class="alb-card__portada">
-                    <?php if ($a['portada']): ?>
-                    <img src="<?= htmlspecialchars($a['portada']) ?>" alt="<?= htmlspecialchars($a['titulo']) ?>" loading="lazy">
-                    <?php else: ?>
-                    <i class="fas fa-images"></i>
-                    <?php endif; ?>
-                    <span class="alb-card__conteo">
-                        <?php if ($a['fotos']): ?><i class="fas fa-image"></i> <?= (int) $a['fotos'] ?><?php endif; ?>
-                        <?php if ($a['videos']): ?>&nbsp;<i class="fas fa-play"></i> <?= (int) $a['videos'] ?><?php endif; ?>
-                    </span>
+        <?php foreach ($por_sede as [$sede, $de_sede]): ?>
+        <section class="gal-ciudad" id="ciudad-<?= $sede['id'] ?>">
+            <header class="gal-ciudad__cab">
+                <span class="gal-ciudad__num"><?= (int) $sede['orden'] ?></span>
+                <div>
+                    <h2><?= htmlspecialchars($sede['nombre']) ?></h2>
+                    <p><?= htmlspecialchars($sede['estado']) ?> · <?= htmlspecialchars($sede['mes']) ?><?= !empty($sede['fecha_inicio']) ? ' ' . date('Y', strtotime($sede['fecha_inicio'])) : '' ?></p>
                 </div>
-                <div class="alb-card__info">
-                    <h3><?= htmlspecialchars($a['titulo']) ?></h3>
-                    <span><i class="fas fa-location-dot"></i> <?= htmlspecialchars($a['sede_nombre']) ?>
-                        <?= $a['fecha'] ? ' · ' . $fecha_txt($a['fecha'], false) : '' ?></span>
-                </div>
-            </a>
-            <?php endforeach; ?>
-        </div>
+            </header>
+            <div class="alb-grid">
+                <?php foreach ($de_sede as $a): ?>
+                <a href="/galeria?album=<?= $a['id'] ?>" class="alb-card">
+                    <div class="alb-card__portada">
+                        <?php if ($a['portada']): ?>
+                        <img src="<?= htmlspecialchars($a['portada']) ?>" alt="<?= htmlspecialchars($a['titulo']) ?>" loading="lazy">
+                        <?php else: ?>
+                        <i class="fas fa-images"></i>
+                        <?php endif; ?>
+                        <span class="alb-card__conteo">
+                            <?php if ($a['fotos']): ?><i class="fas fa-image"></i> <?= (int) $a['fotos'] ?><?php endif; ?>
+                            <?php if ($a['videos']): ?>&nbsp;<i class="fas fa-play"></i> <?= (int) $a['videos'] ?><?php endif; ?>
+                        </span>
+                    </div>
+                    <div class="alb-card__info">
+                        <h3><?= htmlspecialchars($a['titulo']) ?></h3>
+                        <span><?= $a['fecha'] ? $fecha_txt($a['fecha'], true) : '' ?>
+                            <?= !empty($actividades[$a['actividad']]) ? ($a['fecha'] ? ' · ' : '') . htmlspecialchars($actividades[$a['actividad']][0]) : '' ?></span>
+                    </div>
+                </a>
+                <?php endforeach; ?>
+            </div>
+        </section>
+        <?php endforeach; ?>
         <?php endif; ?>
     </div>
 </section>
@@ -132,8 +165,13 @@ $fecha_txt = function (?string $f, bool $con_dia) use ($meses): string {
 <!-- ═══════════════════════════════════════════════
      UN ÁLBUM
 ═══════════════════════════════════════════════ -->
+<?php $wa = 'https://wa.me/?text=' . rawurlencode($album['titulo'] . ' · Misioneros Integrales ' . $compartir); ?>
 <section class="alb-head">
-    <div class="container">
+    <?php if ($album['portada_grande']): ?>
+    <img class="alb-head__fondo" src="<?= htmlspecialchars($album['portada_grande']) ?>" alt="">
+    <?php endif; ?>
+    <div class="alb-head__velo"></div>
+    <div class="container alb-head__contenido">
         <a href="/galeria" class="alb-head__volver"><i class="fas fa-arrow-left"></i> Todos los álbumes</a>
         <h1><?= htmlspecialchars($album['titulo']) ?></h1>
         <p class="alb-head__meta">
@@ -142,8 +180,13 @@ $fecha_txt = function (?string $f, bool $con_dia) use ($meses): string {
             <?php if (!empty($actividades[$album['actividad']])): ?>
             <span><i class="fas <?= $actividades[$album['actividad']][1] ?>"></i> <?= htmlspecialchars($actividades[$album['actividad']][0]) ?></span>
             <?php endif; ?>
+            <span><i class="fas fa-image"></i> <?= count($items) ?></span>
         </p>
         <?php if ($album['descripcion']): ?><p class="alb-head__desc"><?= nl2br(htmlspecialchars($album['descripcion'])) ?></p><?php endif; ?>
+        <div class="alb-head__compartir">
+            <a href="<?= htmlspecialchars($wa) ?>" target="_blank" rel="noopener" class="compartir compartir--wa"><i class="fab fa-whatsapp"></i> Compartir por WhatsApp</a>
+            <button type="button" class="compartir" data-copiar="<?= htmlspecialchars($compartir) ?>"><i class="fas fa-link"></i> <span>Copiar enlace</span></button>
+        </div>
     </div>
 </section>
 
@@ -258,16 +301,17 @@ $fecha_txt = function (?string $f, bool $con_dia) use ($meses): string {
 </script>
 <?php endif; ?>
 
-<?php if (!$album): ?>
 <script>
-document.querySelectorAll('.gal-filtro').forEach(btn => btn.addEventListener('click', () => {
-    document.querySelectorAll('.gal-filtro').forEach(b => b.classList.toggle('activo', b === btn));
-    document.querySelectorAll('.alb-card').forEach(c => {
-        c.style.display = btn.dataset.sede === 'todas' || c.dataset.sede === btn.dataset.sede ? '' : 'none';
-    });
-}));
+document.querySelector('[data-copiar]')?.addEventListener('click', async e => {
+    const b = e.currentTarget, url = b.dataset.copiar;
+    if (navigator.share && matchMedia('(hover: none)').matches) {
+        return navigator.share({ title: document.title, url }).catch(() => {});
+    }
+    await navigator.clipboard?.writeText(url);
+    b.querySelector('span').textContent = '¡Copiado!';
+    setTimeout(() => b.querySelector('span').textContent = 'Copiar enlace', 1800);
+});
 </script>
-<?php endif; ?>
 
 <style>
 /* ── Hero ─────────────────────────────────────────────── */
@@ -297,18 +341,43 @@ document.querySelectorAll('.gal-filtro').forEach(btn => btn.addEventListener('cl
 .gal-hero__sub { color: rgba(255,255,255,0.85); font-size: 1.05rem; }
 
 
-/* ── Filtro por ciudad ────────────────────────────────── */
-.gal-filtros { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center; margin-bottom: 2rem; }
-.gal-filtro {
-    background: white; border: 2px solid #e2e8f0; color: #64748b;
-    padding: 0.5rem 1.1rem; border-radius: 2rem; font-size: 0.82rem; font-weight: 600;
-    cursor: pointer; transition: all 0.2s;
-}
-.gal-filtro:hover { border-color: var(--verde); color: var(--verde); }
-.gal-filtro.activo { background: var(--verde); border-color: var(--verde); color: white; }
+/* ── Portada con foto ─────────────────────────────────── */
+.gal-portada { position: relative; min-height: 72vh; display: flex; align-items: flex-end; overflow: hidden; background: #0c2a21; }
+.gal-portada__foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: acercar 18s ease-out both; }
+@keyframes acercar { from { transform: scale(1.08); } to { transform: scale(1); } }
+.gal-portada__velo { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(6,30,22,.15) 0%, rgba(6,30,22,.35) 45%, rgba(6,30,22,.92) 100%); }
+.gal-portada__contenido { position: relative; z-index: 1; padding-top: 6rem; padding-bottom: 3rem; width: 100%;
+                          display: flex; justify-content: space-between; align-items: flex-end; gap: 2rem; flex-wrap: wrap; }
+.gal-portada__titulo { color: white; font-size: clamp(2rem, 5vw, 3.6rem); font-weight: 900; line-height: 1.1; margin: 0; max-width: 640px;
+                       text-shadow: 0 2px 20px rgba(0,0,0,.35); }
+.gal-portada__titulo em { color: var(--dorado); font-style: normal; }
+.gal-portada__album { display: flex; flex-direction: column; gap: .25rem; max-width: 340px; text-decoration: none; color: white;
+                      background: rgba(255,255,255,.12); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+                      border: 1px solid rgba(255,255,255,.2); border-radius: 1rem; padding: 1.1rem 1.25rem; transition: background .2s; }
+.gal-portada__album:hover { background: rgba(255,255,255,.2); }
+.gal-portada__album-label { font-size: .7rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--dorado); }
+.gal-portada__album strong { font-size: 1.15rem; line-height: 1.25; }
+.gal-portada__album span { font-size: .85rem; color: rgba(255,255,255,.85); }
+.gal-portada__ver { margin-top: .4rem; font-weight: 700; color: white !important; }
+
+/* ── Saltos a cada ciudad ─────────────────────────────── */
+.gal-saltos { display: flex; gap: .5rem; overflow-x: auto; padding-bottom: .25rem; margin-bottom: 2rem; scrollbar-width: none; }
+.gal-saltos a { flex-shrink: 0; background: white; border: 2px solid #e2e8f0; color: #475569; padding: .45rem 1.05rem;
+                border-radius: 2rem; font-size: .82rem; font-weight: 600; text-decoration: none; transition: all .2s; }
+.gal-saltos a:hover { border-color: var(--verde); color: var(--verde); }
+
+/* ── Ciudades como recorrido ──────────────────────────── */
+.gal-ciudad { position: relative; padding-left: 3.25rem; padding-bottom: 2.75rem; scroll-margin-top: 90px; }
+.gal-ciudad::before { content: ''; position: absolute; left: 1.05rem; top: 2.4rem; bottom: 0; width: 2px; background: #e2e8f0; }
+.gal-ciudad:last-child::before { display: none; }
+.gal-ciudad__cab { display: flex; align-items: center; gap: 1rem; margin: 0 0 1.25rem -3.25rem; }
+.gal-ciudad__num { width: 2.2rem; height: 2.2rem; flex-shrink: 0; border-radius: 50%; background: var(--verde); color: white;
+                   display: flex; align-items: center; justify-content: center; font-weight: 800; box-shadow: 0 0 0 5px var(--verde-light); }
+.gal-ciudad__cab h2 { font-size: 1.45rem; color: var(--verde-dark); margin: 0; }
+.gal-ciudad__cab p { margin: 0; font-size: .85rem; color: #64748b; }
 
 /* ── Tarjetas de álbum ────────────────────────────────── */
-.alb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 1.5rem; }
+.alb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1.5rem; }
 .alb-card {
     display: block; background: white; border-radius: 1rem; overflow: hidden; color: inherit;
     text-decoration: none; box-shadow: 0 2px 12px rgba(0,0,0,0.07); transition: transform .25s, box-shadow .25s;
@@ -327,16 +396,33 @@ document.querySelectorAll('.gal-filtro').forEach(btn => btn.addEventListener('cl
 .alb-card__info { padding: 1rem 1.15rem 1.15rem; }
 .alb-card__info h3 { font-size: 1.05rem; color: var(--verde-dark); margin: 0 0 .3rem; line-height: 1.3; }
 .alb-card__info span { font-size: .8rem; color: #64748b; }
-.alb-card__info i { color: var(--dorado); margin-right: .2rem; }
 
 /* ── Cabecera de un álbum ─────────────────────────────── */
-.alb-head { background: linear-gradient(160deg, #0f5a45 0%, #167a5e 100%); color: white; padding: 2.5rem 0 2rem; }
-.alb-head__volver { color: rgba(255,255,255,.8); font-size: .85rem; text-decoration: none; }
+.alb-head { position: relative; overflow: hidden; background: #0f5a45; color: white; }
+.alb-head__fondo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.alb-head__velo { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(6,30,22,.45), rgba(6,30,22,.88)); }
+.alb-head__contenido { position: relative; z-index: 1; padding-top: 3.5rem; padding-bottom: 2.25rem; }
+.alb-head__volver { color: rgba(255,255,255,.85); font-size: .85rem; text-decoration: none; }
 .alb-head__volver:hover { color: white; }
-.alb-head h1 { font-size: clamp(1.6rem, 4vw, 2.4rem); font-weight: 900; margin: .75rem 0 .5rem; color: white; }
-.alb-head__meta { display: flex; flex-wrap: wrap; gap: .4rem 1.25rem; font-size: .88rem; color: rgba(255,255,255,.88); margin: 0; }
+.alb-head h1 { font-size: clamp(1.8rem, 4.5vw, 2.8rem); font-weight: 900; margin: 1rem 0 .6rem; color: white; max-width: 820px;
+               text-shadow: 0 2px 16px rgba(0,0,0,.3); }
+.alb-head__meta { display: flex; flex-wrap: wrap; gap: .4rem 1.25rem; font-size: .9rem; color: rgba(255,255,255,.9); margin: 0; }
 .alb-head__meta i { color: var(--dorado); margin-right: .3rem; }
-.alb-head__desc { max-width: 720px; margin: .9rem 0 0; color: rgba(255,255,255,.9); line-height: 1.6; }
+.alb-head__desc { max-width: 720px; margin: 1rem 0 0; color: rgba(255,255,255,.92); line-height: 1.65; font-size: 1.02rem; }
+.alb-head__compartir { display: flex; gap: .6rem; flex-wrap: wrap; margin-top: 1.5rem; }
+.compartir { display: inline-flex; align-items: center; gap: .45rem; padding: .6rem 1.1rem; border-radius: 2rem; font-size: .88rem;
+             font-weight: 700; text-decoration: none; cursor: pointer; border: 1px solid rgba(255,255,255,.35);
+             background: rgba(255,255,255,.12); color: white; font-family: inherit; }
+.compartir:hover { background: rgba(255,255,255,.22); }
+.compartir--wa { background: #25d366; border-color: #25d366; }
+.compartir--wa:hover { background: #1ebe5b; }
+
+@media (max-width: 700px) {
+    .gal-portada { min-height: 78vh; }
+    .gal-ciudad { padding-left: 0; }
+    .gal-ciudad::before { display: none; }
+    .gal-ciudad__cab { margin-left: 0; }
+}
 
 /* ── Fotos del álbum: columnas tipo mosaico ───────────── */
 .alb-fotos { columns: 3 260px; column-gap: .75rem; }

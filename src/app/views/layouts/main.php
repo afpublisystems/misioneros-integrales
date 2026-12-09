@@ -16,6 +16,7 @@
     <!-- CSS Principal -->
     <link rel="stylesheet" href="/public/css/app.css?v=<?= filemtime(BASE_PATH . '/public/css/app.css') ?>">
 
+    <?= $meta_extra ?? '' ?>
     <?= $estilos_extra ?? '' ?>
 </head>
 <body class="<?= $clase_body ?? '' ?>">

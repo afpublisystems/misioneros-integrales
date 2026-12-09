@@ -34,13 +34,48 @@ class PublicoController extends Controller {
             $this->redirigir('/galeria');
         }
 
+        // Un álbum sin nada visible no se muestra en el listado
+        $albumes = $album ? [] : array_values(array_filter($galeria->albumes(true), fn($a) => $a['fotos'] + $a['videos'] > 0));
+
+        // Arriba va el destacado; si no hay, el más reciente que tenga portada
+        $portada = null;
+        foreach ($albumes as $a) {
+            if ($a['destacado'] && $a['portada_grande']) { $portada = $a; break; }
+        }
+        if (!$portada) {
+            $con_foto = array_filter($albumes, fn($a) => $a['portada_grande']);
+            usort($con_foto, fn($x, $y) => strcmp((string) $y['fecha'], (string) $x['fecha']) ?: $y['id'] <=> $x['id']);
+            $portada = $con_foto[0] ?? null;
+        }
+
+        $base = APP_DEV ? 'http://' . $_SERVER['HTTP_HOST'] : 'https://misionerosintegrales.com';
+        $ver  = $album ?: $portada;
+        $meta = [
+            'og:type'        => 'website',
+            'og:site_name'   => 'Misioneros Integrales · CNBV-DIME',
+            'og:title'       => $album ? $album['titulo'] : 'Galería del programa Misioneros Integrales',
+            'og:description' => $album
+                ? ($album['descripcion'] ?: 'Fotos del programa en ' . $album['sede_nombre'] . '.')
+                : 'Fotos y videos del programa, ciudad por ciudad.',
+            'og:url'         => $base . '/galeria' . ($album ? '?album=' . $album['id'] : ''),
+            'og:image'       => $ver && $ver['portada_grande'] ? (str_starts_with($ver['portada_grande'], 'http') ? '' : $base) . $ver['portada_grande'] : null,
+        ];
+        $meta_extra = '<meta name="twitter:card" content="summary_large_image">' . "
+";
+        foreach (array_filter($meta) as $prop => $valor) {
+            $meta_extra .= '    <meta property="' . $prop . '" content="' . htmlspecialchars(mb_substr($valor, 0, 300)) . '">' . "
+";
+        }
+
         $this->render('publico/galeria', [
             'titulo'      => $album ? $album['titulo'] . ' · Galería' : 'Galería',
+            'meta_extra'  => $meta_extra,
+            'compartir'   => $meta['og:url'],
             'sedes'       => $sedes,
             'actividades' => self::ACTIVIDADES_GALERIA,
             'album'       => $album,
-            // Un álbum sin nada visible no se muestra en el listado
-            'albumes'     => $album ? [] : array_values(array_filter($galeria->albumes(true), fn($a) => $a['fotos'] + $a['videos'] > 0)),
+            'albumes'     => $albumes,
+            'portada'     => $portada,
             'items'       => $album ? $galeria->items((int) $album['id'], true) : [],
         ]);
     }

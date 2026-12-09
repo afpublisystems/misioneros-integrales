@@ -668,7 +668,7 @@ class AdminController extends Controller {
             'titulo'      => 'Galería',
             'actividades' => self::ACTIVIDADES_GALERIA,
             'sedes'       => $sedes,
-            'albumes'     => $album ? [] : $galeria->albumes(false),
+            'albumes'     => $galeria->albumes(false),
             'album'       => $album,
             'items'       => $album ? $galeria->items((int) $album['id'], false) : [],
             'pendientes'  => $album ? $galeria->sinMiniatura((int) $album['id']) : [],
@@ -713,7 +713,11 @@ class AdminController extends Controller {
                 'actividad'   => isset(self::ACTIVIDADES_GALERIA[$act]) ? $act : null,
                 'publicado'   => empty($_POST['publicado']) ? 0 : 1,
             ], $album ? $album_id : 0);
-            $this->flash('exito', $album ? 'Álbum actualizado.' : 'Álbum creado. Ya puedes subirle fotos.');
+            // Crear y subir en un paso: el navegador crea el álbum y con este id sube las fotos
+            if ($ajax) {
+                $this->json(['ok' => true, 'id' => $id]);
+            }
+            $this->flash('exito', $album ? 'Álbum actualizado.' : 'Álbum creado.');
             $this->redirigir("/admin/galeria?album={$id}");
         }
 
@@ -725,8 +729,53 @@ class AdminController extends Controller {
             $responder(false, 'Solo se puede eliminar un álbum vacío. Para que no salga en el sitio, despublícalo.');
         }
 
+        if ($accion === 'ordenar_albumes') {
+            $galeria->ordenarAlbumes((array) ($_POST['ids'] ?? []));
+            $responder(true, 'Orden guardado.');
+        }
+
         if (!$album) {
             $responder(false, 'No se encontró el álbum.');
+        }
+
+        if ($accion === 'destacar') {
+            $galeria->alternarDestacado($album);
+            $responder(true, $album['destacado'] ? 'Ya no es el álbum destacado.' : 'Este álbum sale ahora grande arriba en la galería.');
+        }
+
+        if ($accion === 'ordenar') {
+            $galeria->ordenarItems($album_id, (array) ($_POST['ids'] ?? []));
+            $responder(true, 'Orden guardado.');
+        }
+
+        if ($accion === 'lote') {
+            $items = $galeria->itemsDe($album_id, (array) ($_POST['ids'] ?? []));
+            $op    = $_POST['op'] ?? '';
+            if (!$items) {
+                $responder(false, 'No marcaste ninguna.');
+            }
+            $c   = count($items);
+            $uno = $c === 1;
+            if ($op === 'mover') {
+                $destino = $galeria->album((int) ($_POST['destino'] ?? 0), false);
+                if (!$destino || (int) $destino['id'] === $album_id) {
+                    $responder(false, 'Elige otro álbum para moverlas.');
+                }
+                $galeria->moverItems($items, $album, $destino);
+                $responder(true, ($uno ? 'Se movió 1' : "Se movieron {$c}") . " a «{$destino['titulo']}».");
+            }
+            if ($op === 'ocultar' || $op === 'mostrar') {
+                $galeria->mostrarItems($items, $op === 'mostrar');
+                $responder(true, $op === 'mostrar'
+                    ? ($uno ? 'Ya se ve en el sitio.' : "Ya se ven {$c} en el sitio.")
+                    : ($uno ? 'Quedó oculta del sitio.' : "Quedaron {$c} ocultas del sitio."));
+            }
+            if ($op === 'eliminar') {
+                $galeria->eliminarItems($items, $album_id);
+                array_walk($items, fn($it) => $this->borrarArchivosGaleria($it));
+                $responder(true, $uno ? 'Se eliminó 1.' : "Se eliminaron {$c}.");
+            }
+            $responder(false, 'Acción no válida.');
         }
 
         if ($accion === 'subir') {
@@ -766,7 +815,12 @@ class AdminController extends Controller {
             $responder(false, 'No se encontró la foto.');
         }
 
-        if ($accion === 'miniatura') {
+        if ($accion === 'pie') {
+            $pie = mb_substr(trim($_POST['pie'] ?? ''), 0, 255);
+            $galeria->ponerPie($item_id, $pie === '' ? null : $pie);
+            $responder(true, 'Pie guardado.');
+
+        } elseif ($accion === 'miniatura') {
             if ($item['tipo'] !== 'foto' || !str_starts_with($item['url'], '/')) {
                 $responder(false, 'Solo las fotos subidas aquí llevan miniatura.');
             }
@@ -786,17 +840,20 @@ class AdminController extends Controller {
 
         } elseif ($accion === 'eliminar') {
             $galeria->eliminarItem($album_id, $item_id);
-            if ($item['tipo'] === 'foto') {
-                // basename: sirve para las rutas viejas (/uploads/...) y las nuevas (/public/uploads/...)
-                foreach (array_unique([$item['url'], $item['thumb_url']]) as $ruta) {
-                    $path = BASE_PATH . '/public/uploads/galeria/' . basename((string) $ruta);
-                    if ($ruta && is_file($path)) @unlink($path);
-                }
-            }
+            $this->borrarArchivosGaleria($item);
             $this->flash('exito', 'Eliminada.');
         }
 
         $this->redirigir($volver);
+    }
+
+    private function borrarArchivosGaleria(array $item): void {
+        if ($item['tipo'] !== 'foto') return;
+        // basename: sirve para las rutas viejas (/uploads/...) y las nuevas (/public/uploads/...)
+        foreach (array_unique([$item['url'], $item['thumb_url']]) as $ruta) {
+            $path = BASE_PATH . '/public/uploads/galeria/' . basename((string) $ruta);
+            if ($ruta && is_file($path)) @unlink($path);
+        }
     }
 
     /**

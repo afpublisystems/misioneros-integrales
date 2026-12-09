@@ -16,6 +16,7 @@ class GaleriaModel extends Model {
         return $this->db->query("
             SELECT a.*, s.nombre AS sede_nombre, s.estado AS sede_estado,
                    COALESCE(p.thumb_url, p.url) AS portada,
+                   CASE WHEN p.tipo = 'foto' THEN p.url ELSE p.thumb_url END AS portada_grande,
                    p.tipo AS portada_tipo,
                    (SELECT COUNT(*) FROM multimedia m WHERE m.album_id = a.id AND m.tipo = 'foto' $activos)  AS fotos,
                    (SELECT COUNT(*) FROM multimedia m WHERE m.album_id = a.id AND m.tipo = 'video' $activos) AS videos
@@ -23,15 +24,17 @@ class GaleriaModel extends Model {
             JOIN sedes s ON s.id = a.sede_id
             LEFT JOIN multimedia p ON p.id = a.portada_id
             " . ($solo_publicados ? "WHERE a.publicado = 1 AND s.activa = 1" : "") . "
-            ORDER BY a.fecha IS NULL, a.fecha DESC, a.id DESC
+            ORDER BY a.orden, a.fecha IS NULL, a.fecha DESC, a.id DESC
         ")->fetchAll();
     }
 
     public function album(int $id, bool $solo_publicado): array|false {
         $stmt = $this->db->prepare("
-            SELECT a.*, s.nombre AS sede_nombre, s.estado AS sede_estado
+            SELECT a.*, s.nombre AS sede_nombre, s.estado AS sede_estado,
+                   CASE WHEN p.tipo = 'foto' THEN p.url ELSE p.thumb_url END AS portada_grande
             FROM albumes a
             JOIN sedes s ON s.id = a.sede_id
+            LEFT JOIN multimedia p ON p.id = a.portada_id
             WHERE a.id = :id" . ($solo_publicado ? " AND a.publicado = 1 AND s.activa = 1" : "")
         );
         $stmt->execute([':id' => $id]);
@@ -98,13 +101,84 @@ class GaleriaModel extends Model {
 
     public function eliminarItem(int $album_id, int $item_id): void {
         $this->db->prepare("DELETE FROM multimedia WHERE id = :id")->execute([':id' => $item_id]);
-        // Si era la portada, toma su lugar la primera foto que quede
+        $this->repararPortada($album_id);
+    }
+
+    /** Si la portada ya no está en el álbum (o no hay), toma su lugar la primera foto. */
+    private function repararPortada(int $album_id): void {
         $this->db->prepare("
-            UPDATE albumes SET portada_id = (
+            UPDATE albumes a SET a.portada_id = (
                 SELECT m.id FROM multimedia m WHERE m.album_id = :a1
                 ORDER BY m.tipo = 'foto' DESC, m.orden, m.id LIMIT 1
-            ) WHERE id = :a2 AND (portada_id = :item OR portada_id IS NULL)
-        ")->execute([':a1' => $album_id, ':a2' => $album_id, ':item' => $item_id]);
+            ) WHERE a.id = :a2
+              AND (a.portada_id IS NULL OR NOT EXISTS (SELECT 1 FROM multimedia x WHERE x.id = a.portada_id AND x.album_id = :a3))
+        ")->execute([':a1' => $album_id, ':a2' => $album_id, ':a3' => $album_id]);
+    }
+
+    /** Guarda el orden en que quedaron tras arrastrarlos: $ids en el orden nuevo. */
+    public function ordenarAlbumes(array $ids): void {
+        $stmt = $this->db->prepare("UPDATE albumes SET orden = :o WHERE id = :id");
+        foreach (array_values($ids) as $i => $id) {
+            $stmt->execute([':o' => $i + 1, ':id' => (int) $id]);
+        }
+    }
+
+    public function ordenarItems(int $album_id, array $ids): void {
+        $stmt = $this->db->prepare("UPDATE multimedia SET orden = :o WHERE id = :id AND album_id = :a");
+        foreach (array_values($ids) as $i => $id) {
+            $stmt->execute([':o' => $i + 1, ':id' => (int) $id, ':a' => $album_id]);
+        }
+    }
+
+    /** Solo un álbum destacado a la vez: es el que sale grande arriba en la galería. */
+    public function alternarDestacado(array $album): void {
+        $this->db->exec("UPDATE albumes SET destacado = 0");
+        if (!$album['destacado']) {
+            $this->db->prepare("UPDATE albumes SET destacado = 1 WHERE id = :id")->execute([':id' => $album['id']]);
+        }
+    }
+
+    public function ponerPie(int $item_id, ?string $pie): void {
+        $this->db->prepare("UPDATE multimedia SET descripcion = :d WHERE id = :id")
+                 ->execute([':d' => $pie, ':id' => $item_id]);
+    }
+
+    /** Ítems de este álbum entre los $ids pedidos; lo que no sea del álbum se ignora. */
+    public function itemsDe(int $album_id, array $ids): array {
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+        if (!$ids) return [];
+        $marcas = implode(',', array_fill(0, count($ids), '?'));
+        $stmt = $this->db->prepare("SELECT * FROM multimedia WHERE album_id = ? AND id IN ($marcas)");
+        $stmt->execute([$album_id, ...$ids]);
+        return $stmt->fetchAll();
+    }
+
+    public function mostrarItems(array $items, bool $activo): void {
+        $stmt = $this->db->prepare("UPDATE multimedia SET activo = :v WHERE id = :id");
+        foreach ($items as $it) $stmt->execute([':v' => (int) $activo, ':id' => $it['id']]);
+    }
+
+    /** Pasa los ítems al final del álbum destino, que les da su ciudad y actividad. */
+    public function moverItems(array $items, array $origen, array $destino): void {
+        $this->db->beginTransaction();
+        $siguiente = $this->db->prepare("SELECT COALESCE(MAX(orden), 0) + 1 FROM multimedia WHERE album_id = :a");
+        $mover = $this->db->prepare("
+            UPDATE multimedia SET album_id = :a, sede_id = :s, actividad = :act, orden = :o WHERE id = :id
+        ");
+        foreach ($items as $it) {
+            $siguiente->execute([':a' => $destino['id']]);
+            $mover->execute([':a' => $destino['id'], ':s' => $destino['sede_id'], ':act' => $destino['actividad'],
+                             ':o' => (int) $siguiente->fetchColumn(), ':id' => $it['id']]);
+        }
+        $this->repararPortada((int) $origen['id']);
+        $this->repararPortada((int) $destino['id']);
+        $this->db->commit();
+    }
+
+    public function eliminarItems(array $items, int $album_id): void {
+        $stmt = $this->db->prepare("DELETE FROM multimedia WHERE id = :id");
+        foreach ($items as $it) $stmt->execute([':id' => $it['id']]);
+        $this->repararPortada($album_id);
     }
 
     /** Solo se borra un álbum vacío; uno con fotos se despublica. */

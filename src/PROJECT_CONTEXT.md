@@ -934,21 +934,31 @@ admin de la galería (`/admin/galeria`) está hecha.
 
 ## GALERÍA POR ÁLBUMES (migración 022)
 
-- **Tablas:** `albumes` (titulo, descripcion, fecha, sede_id, actividad, portada_id, publicado) y
-  `multimedia.album_id`. Cada foto o video pertenece a un álbum; `multimedia.sede_id` sigue al álbum.
-  La migración repartió lo que ya había en un álbum por ciudad + actividad.
-- **Modelo:** `GaleriaModel` (álbumes, ítems, portada, miniaturas, `urlEmbed()` para YouTube/Vimeo).
-- **Panel** `/admin/galeria`: cuadrícula de álbumes; `?album=ID` abre uno para subir fotos o videos,
-  elegir portada (estrella), ocultar o eliminar. Un álbum solo se borra vacío; si no, se despublica.
-- **Miniaturas sin GD:** el navegador achica la foto (1920 px, JPEG 0.82) y además genera una
-  miniatura de 600 px que sube como `miniatura`. Se guarda junto al original con sufijo `_t`
-  (`gal_1_abc.jpg` → `gal_1_abc_t.jpg`). Fotos viejas sin miniatura (`thumb_url = url`): el álbum
-  muestra el botón «Generar miniaturas», que las baja, las achica en el navegador y las sube.
-- **Pública:** `/galeria` lista álbumes publicados con algo visible (filtro por ciudad);
-  `/galeria?album=ID` muestra el mosaico (miniaturas, `loading="lazy"`) y el visor a pantalla
-  completa (flechas, teclado, deslizar, deslizar hacia abajo cierra, precarga la anterior y la siguiente).
+- **Tablas:** `albumes` (titulo, descripcion, fecha, sede_id, actividad, portada_id, publicado,
+  destacado, orden) y `multimedia.album_id`. Cada foto o video pertenece a un álbum;
+  `multimedia.sede_id` y `actividad` siguen al álbum. La migración repartió lo que ya había en un
+  álbum por ciudad + actividad.
+- **Modelo:** `GaleriaModel` (álbumes, ítems, portada, orden, destacado, lote, pies, `urlEmbed()`).
+- **Panel** `/admin/galeria`: álbumes agrupados por ciudad, se ordenan arrastrando (SortableJS
+  por CDN, modo `forceFallback`; en el teléfono hay que dejar el dedo un momento).
+  - «Nuevo álbum» crea el álbum por AJAX (`guardar_album` + `ajax=1` devuelve `id`) y en el mismo
+    paso sube las fotos elegidas.
+  - Dentro de un álbum (`?album=ID`): elegir fotos las sube solas, con reintento si se cae la señal;
+    arrastrar para ordenar (`ordenar`); pie editable en el sitio (`pie`); estrella = portada;
+    marcar varias para mover a otro álbum, ocultar, mostrar o eliminar (`lote`).
+  - «Destacar»: solo un álbum a la vez; sale grande en la portada de la galería.
+  - Un álbum solo se borra vacío; si no, se despublica.
+- **Fotos sin GPS y livianas:** toda foto (menos GIF) se vuelve a dibujar en el navegador antes de
+  subir: pierde los metadatos EXIF (ubicación incluida), queda de máximo 1920 px en JPEG 0.85, y sale
+  una miniatura de 600 px que se guarda con sufijo `_t`. No depende de GD en el servidor.
+  Fotos viejas sin miniatura (`thumb_url = url`): botón «Generar miniaturas» dentro del álbum.
+- **Pública:** `/galeria` abre con la foto del álbum destacado (o el más reciente) y lista los
+  álbumes por ciudad en el orden del itinerario. `/galeria?album=ID`: cabecera con la portada,
+  compartir por WhatsApp o copiar enlace, mosaico con carga diferida y visor a pantalla completa.
+- **Vista previa al compartir:** el controlador arma etiquetas Open Graph (`$meta_extra`, que
+  `layouts/main.php` imprime en el head) con la portada del álbum. En producción las URL salen
+  con `https://misionerosintegrales.com`.
 - **Validación de subida:** MIME real con `finfo`, ≤ 5 MB la foto y ≤ 1 MB la miniatura; nombre aleatorio.
-- **Actividades:** `Controller::ACTIVIDADES_GALERIA`; ahora es atributo del álbum.
 
 ## NOTAS TÉCNICAS IMPORTANTES
 
