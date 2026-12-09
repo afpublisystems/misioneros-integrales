@@ -651,39 +651,27 @@ class AdminController extends Controller {
     // ── GET /admin/galeria ────────────────────────────────────
     public function galeria(): void {
         $this->requireAdminOEvaluador();
-        $db = Database::getConnection();
+        $db      = Database::getConnection();
+        $galeria = new GaleriaModel();
 
-        // Sedes con conteo de ítems
         $sedes = $db->query("
-            SELECT s.*, COUNT(m.id) AS total_items
-            FROM sedes s
-            LEFT JOIN multimedia m ON m.sede_id = s.id
-            GROUP BY s.id
-            ORDER BY s.activa DESC, s.orden
+            SELECT s.*, (SELECT COUNT(*) FROM albumes a WHERE a.sede_id = s.id) AS total_albumes
+            FROM sedes s ORDER BY s.activa DESC, s.orden
         ")->fetchAll();
 
-        $sede_sel = null;
-        $items    = [];
-        $sede_id  = (int)($_GET['sede'] ?? 0);
-
-        if ($sede_id) {
-            // Reutilizar datos ya cargados — evita query extra
-            $matches = array_filter($sedes, fn($s) => (int)$s['id'] === $sede_id);
-            $sede_sel = $matches ? array_values($matches)[0] : null;
-
-            if ($sede_sel) {
-                $stmt2 = $db->prepare("SELECT * FROM multimedia WHERE sede_id = ? ORDER BY orden, id DESC");
-                $stmt2->execute([$sede_id]);
-                $items = $stmt2->fetchAll();
-            }
+        $album = null;
+        if ($id = (int) ($_GET['album'] ?? 0)) {
+            $album = $galeria->album($id, false);
         }
 
         $this->render('admin/galeria', [
-            'titulo'   => 'Galería Multimedia',
+            'titulo'      => 'Galería',
             'actividades' => self::ACTIVIDADES_GALERIA,
-            'sedes'    => $sedes,
-            'sede_sel' => $sede_sel,
-            'items'    => $items,
+            'sedes'       => $sedes,
+            'albumes'     => $album ? [] : $galeria->albumes(false),
+            'album'       => $album,
+            'items'       => $album ? $galeria->items((int) $album['id'], false) : [],
+            'pendientes'  => $album ? $galeria->sinMiniatura((int) $album['id']) : [],
         ], 'admin');
     }
 
@@ -691,120 +679,147 @@ class AdminController extends Controller {
     public function gestionarGaleria(): void {
         $this->requireAdminOEvaluador();
 
-        $accion   = $_POST['accion']  ?? '';
-        $sede_id  = (int)($_POST['sede_id'] ?? 0);
-        $redirect = "/admin/galeria?sede={$sede_id}";
-        $db       = Database::getConnection();
+        $galeria  = new GaleriaModel();
+        $accion   = $_POST['accion'] ?? '';
+        $album_id = (int) ($_POST['album_id'] ?? 0);
+        $album    = $album_id ? $galeria->album($album_id, false) : null;
+        $volver   = $album ? "/admin/galeria?album={$album_id}" : '/admin/galeria';
 
-        if ($accion === 'subir' && $sede_id) {
-            // Las fotos llegan de a una desde el navegador, ya comprimidas,
-            // y esperan JSON para mostrar cómo va cada una.
-            $ajax      = !empty($_POST['ajax']);
-            $responder = function (bool $ok, string $msg) use ($ajax, $redirect): void {
-                if ($ajax) {
-                    $this->json(['ok' => $ok, 'msg' => $msg], $ok ? 200 : 422);
-                }
-                $this->flash($ok ? 'exito' : 'error', $msg);
-                $this->redirigir($redirect);
-            };
-
-            $tipo   = ($_POST['tipo'] ?? '') === 'video' ? 'video' : 'foto';
-            $titulo = trim($_POST['titulo'] ?? '');
-            $desc   = trim($_POST['descripcion'] ?? '') ?: null;
-            $dest   = (int)($_POST['destacado'] ?? 0);
-            $act    = $_POST['actividad'] ?? '';
-            $act    = isset(self::ACTIVIDADES_GALERIA[$act]) ? $act : null;
-
-            if (!$titulo) {
-                $responder(false, 'El título es requerido.');
+        // Las fotos y miniaturas llegan de a una desde el navegador y esperan JSON
+        $ajax      = !empty($_POST['ajax']);
+        $responder = function (bool $ok, string $msg) use ($ajax, $volver): void {
+            if ($ajax) {
+                $this->json(['ok' => $ok, 'msg' => $msg], $ok ? 200 : 422);
             }
+            $this->flash($ok ? 'exito' : 'error', $msg);
+            $this->redirigir($volver);
+        };
 
-            // [url, thumb] de cada ítem a guardar
-            $nuevos = [];
+        if ($accion === 'guardar_album') {
+            $titulo  = trim($_POST['titulo'] ?? '');
+            $sede_id = (int) ($_POST['sede_id'] ?? 0);
+            $fecha   = $_POST['fecha'] ?? '';
+            $act     = $_POST['actividad'] ?? '';
+            $fecha_ok = $fecha === '' || (($f = DateTime::createFromFormat('Y-m-d', $fecha)) && $f->format('Y-m-d') === $fecha);
 
-            if ($tipo === 'foto') {
-                $file = $_FILES['archivo'] ?? null;
-                if (!$file || $file['error'] !== UPLOAD_ERR_OK) {
-                    $responder(false, 'Error al subir el archivo.');
-                }
-                // La extensión sale del tipo real del archivo, no del nombre
-                $extensiones = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif'];
-                $mime = (new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
-                if (!isset($extensiones[$mime]) || $file['size'] > 5 * 1024 * 1024) {
-                    $responder(false, 'Solo JPG, PNG, WEBP, GIF. Máx 5 MB.');
-                }
+            if ($titulo === '' || !$sede_id || !$fecha_ok) {
+                $responder(false, 'El álbum necesita título, ciudad y una fecha válida.');
+            }
+            $id = $galeria->guardarAlbum([
+                'titulo'      => mb_substr($titulo, 0, 150),
+                'descripcion' => trim($_POST['descripcion'] ?? '') ?: null,
+                'fecha'       => $fecha ?: null,
+                'sede_id'     => $sede_id,
+                'actividad'   => isset(self::ACTIVIDADES_GALERIA[$act]) ? $act : null,
+                'publicado'   => empty($_POST['publicado']) ? 0 : 1,
+            ], $album ? $album_id : 0);
+            $this->flash('exito', $album ? 'Álbum actualizado.' : 'Álbum creado. Ya puedes subirle fotos.');
+            $this->redirigir("/admin/galeria?album={$id}");
+        }
 
-                $dir = BASE_PATH . '/public/uploads/galeria/';
-                if (!is_dir($dir)) mkdir($dir, 0755, true);
+        if ($accion === 'eliminar_album' && $album) {
+            if ($galeria->eliminarAlbumVacio($album_id)) {
+                $this->flash('exito', 'Álbum eliminado.');
+                $this->redirigir('/admin/galeria');
+            }
+            $responder(false, 'Solo se puede eliminar un álbum vacío. Para que no salga en el sitio, despublícalo.');
+        }
 
-                $nombre = 'gal_' . $sede_id . '_' . bin2hex(random_bytes(8)) . '.' . $extensiones[$mime];
-                if (!move_uploaded_file($file['tmp_name'], $dir . $nombre)) {
-                    $responder(false, 'No se pudo guardar el archivo.');
-                }
-                $url      = '/public/uploads/galeria/' . $nombre;
-                $nuevos[] = [$url, $url];
+        if (!$album) {
+            $responder(false, 'No se encontró el álbum.');
+        }
 
-            } else {
+        if ($accion === 'subir') {
+            $desc = trim($_POST['descripcion'] ?? '') ?: null;
+
+            if (($_POST['tipo'] ?? '') === 'video') {
                 // Se pueden pegar varios enlaces, uno por línea
                 $urls = array_filter(array_map('trim', preg_split('/\R/', $_POST['video_url'] ?? '')));
                 if (!$urls) {
-                    $responder(false, 'La URL del video es requerida.');
+                    $responder(false, 'Pega al menos un enlace de YouTube o Vimeo.');
                 }
                 foreach ($urls as $url) {
                     if (!filter_var($url, FILTER_VALIDATE_URL) || !preg_match('#^https?://#i', $url)) {
                         $responder(false, 'Este enlace no es válido: ' . mb_substr($url, 0, 80));
                     }
-                    // Auto-extraer thumbnail de YouTube
-                    $thumb = null;
-                    if (preg_match('/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/', $url, $m)) {
-                        $thumb = "https://img.youtube.com/vi/{$m[1]}/mqdefault.jpg";
-                    }
-                    $nuevos[] = [$url, $thumb];
                 }
-            }
-
-            $insert = $db->prepare("
-                INSERT INTO multimedia (sede_id, titulo, descripcion, tipo, actividad, url, thumb_url, destacado, orden)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?,
-                    (SELECT COALESCE(MAX(mx.orden), 0) + 1 FROM multimedia mx WHERE mx.sede_id = ?))
-            ");
-            foreach ($nuevos as [$url, $thumb]) {
-                $insert->execute([$sede_id, $titulo, $desc, $tipo, $act, $url, $thumb, $dest, $sede_id]);
-            }
-
-            $responder(true, count($nuevos) === 1 ? 'Ítem agregado correctamente.' : count($nuevos) . ' ítems agregados.');
-
-        } elseif ($accion === 'eliminar') {
-            $id   = (int)($_POST['item_id'] ?? 0);
-            $stmt = $db->prepare("SELECT url, tipo FROM multimedia WHERE id = ? AND sede_id = ?");
-            $stmt->execute([$id, $sede_id]);
-            $item = $stmt->fetch();
-            if ($item) {
-                $db->prepare("DELETE FROM multimedia WHERE id = ?")->execute([$id]);
-                if ($item['tipo'] === 'foto') {
-                    // basename: sirve para las rutas viejas (/uploads/...) y las nuevas (/public/uploads/...)
-                    $path = BASE_PATH . '/public/uploads/galeria/' . basename($item['url']);
-                    if (file_exists($path)) @unlink($path);
+                foreach ($urls as $url) {
+                    $thumb = preg_match('/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/', $url, $m)
+                        ? "https://img.youtube.com/vi/{$m[1]}/hqdefault.jpg" : null;
+                    $galeria->agregarItem($album, 'video', $url, $thumb, $desc);
                 }
-                $this->flash('exito', 'Ítem eliminado.');
+                $responder(true, count($urls) === 1 ? 'Video agregado.' : count($urls) . ' videos agregados.');
             }
 
-        } elseif ($accion === 'toggle_destacado') {
-            $id = (int)($_POST['item_id'] ?? 0);
-            $db->prepare("UPDATE multimedia SET destacado = NOT destacado WHERE id = ? AND sede_id = ?")->execute([$id, $sede_id]);
-
-        } elseif ($accion === 'cambiar_actividad') {
-            $id  = (int)($_POST['item_id'] ?? 0);
-            $act = $_POST['actividad'] ?? '';
-            $act = isset(self::ACTIVIDADES_GALERIA[$act]) ? $act : null;
-            $db->prepare("UPDATE multimedia SET actividad = ? WHERE id = ? AND sede_id = ?")->execute([$act, $id, $sede_id]);
-
-        } elseif ($accion === 'toggle_activo') {
-            $id = (int)($_POST['item_id'] ?? 0);
-            $db->prepare("UPDATE multimedia SET activo = NOT activo WHERE id = ? AND sede_id = ?")->execute([$id, $sede_id]);
+            $url = $this->guardarImagenGaleria($_FILES['archivo'] ?? null, (int) $album['sede_id'], 5);
+            if (!$url) {
+                $responder(false, 'Solo JPG, PNG, WEBP o GIF de máximo 5 MB.');
+            }
+            $thumb = $this->guardarImagenGaleria($_FILES['miniatura'] ?? null, (int) $album['sede_id'], 1, $url) ?: $url;
+            $galeria->agregarItem($album, 'foto', $url, $thumb, $desc);
+            $responder(true, 'Foto agregada.');
         }
 
-        $this->redirigir($redirect);
+        $item_id = (int) ($_POST['item_id'] ?? 0);
+        $item    = $item_id ? $galeria->item($item_id, $album_id) : null;
+        if (!$item) {
+            $responder(false, 'No se encontró la foto.');
+        }
+
+        if ($accion === 'miniatura') {
+            if ($item['tipo'] !== 'foto' || !str_starts_with($item['url'], '/')) {
+                $responder(false, 'Solo las fotos subidas aquí llevan miniatura.');
+            }
+            $thumb = $this->guardarImagenGaleria($_FILES['miniatura'] ?? null, (int) $album['sede_id'], 1, $item['url']);
+            if (!$thumb) {
+                $responder(false, 'No se pudo guardar la miniatura.');
+            }
+            $galeria->ponerMiniatura($item_id, $thumb);
+            $responder(true, 'Miniatura lista.');
+
+        } elseif ($accion === 'portada') {
+            $galeria->ponerPortada($album_id, $item_id);
+            $this->flash('exito', 'Portada cambiada.');
+
+        } elseif ($accion === 'toggle_activo') {
+            $galeria->alternarActivo($item_id);
+
+        } elseif ($accion === 'eliminar') {
+            $galeria->eliminarItem($album_id, $item_id);
+            if ($item['tipo'] === 'foto') {
+                // basename: sirve para las rutas viejas (/uploads/...) y las nuevas (/public/uploads/...)
+                foreach (array_unique([$item['url'], $item['thumb_url']]) as $ruta) {
+                    $path = BASE_PATH . '/public/uploads/galeria/' . basename((string) $ruta);
+                    if ($ruta && is_file($path)) @unlink($path);
+                }
+            }
+            $this->flash('exito', 'Eliminada.');
+        }
+
+        $this->redirigir($volver);
+    }
+
+    /**
+     * Guarda una imagen subida en public/uploads/galeria y devuelve su URL.
+     * Con $de_original, el archivo es la miniatura de esa foto y se nombra
+     * igual con «_t» para que se reconozcan juntas.
+     */
+    private function guardarImagenGaleria(?array $file, int $sede_id, int $max_mb, ?string $de_original = null): ?string {
+        if (!$file || $file['error'] !== UPLOAD_ERR_OK || $file['size'] > $max_mb * 1024 * 1024) return null;
+
+        // La extensión sale del tipo real del archivo, no del nombre
+        $extensiones = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif'];
+        $mime = (new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
+        if (!isset($extensiones[$mime])) return null;
+
+        $dir = BASE_PATH . '/public/uploads/galeria/';
+        if (!is_dir($dir)) mkdir($dir, 0755, true);
+
+        $base   = $de_original ? pathinfo(basename($de_original), PATHINFO_FILENAME) . '_t' : 'gal_' . $sede_id . '_' . bin2hex(random_bytes(8));
+        $nombre = $base . '.' . $extensiones[$mime];
+        if (!move_uploaded_file($file['tmp_name'], $dir . $nombre)) return null;
+
+        return '/public/uploads/galeria/' . $nombre;
     }
 
     // ── POST /admin/galeria/sede — crear o editar una ciudad ──

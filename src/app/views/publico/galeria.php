@@ -1,11 +1,19 @@
 <?php
 /**
- * Vista: /galeria
- * Descripción: Galería multimedia por sede — Misioneros Integrales CNBV/DIME
+ * Vista: /galeria y /galeria?album=ID
+ * Álbumes del programa y, dentro de cada uno, sus fotos y videos con un
+ * visor a pantalla completa que se pasa con flechas, teclado o deslizando.
  * Layout: main.php
  */
+$meses = ['', 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+$fecha_txt = function (?string $f, bool $con_dia) use ($meses): string {
+    if (!$f) return '';
+    $t = strtotime($f);
+    return ($con_dia ? (int) date('j', $t) . ' de ' : '') . $meses[(int) date('n', $t)] . ' ' . date('Y', $t);
+};
 ?>
 
+<?php if (!$album): ?>
 <!-- ═══════════════════════════════════════════════
      HERO
 ═══════════════════════════════════════════════ -->
@@ -14,52 +22,14 @@
     <div class="gal-hero__content">
         <span class="gal-hero__etiqueta">CNBV · DIME · Venezuela</span>
         <h1 class="gal-hero__titulo">Galería del<br><em>Programa</em></h1>
-        <p class="gal-hero__sub">Fotos y videos del programa en cada ciudad sede</p>
+        <p class="gal-hero__sub">Fotos y videos del programa, ciudad por ciudad</p>
     </div>
 </section>
 
-<!-- ═══════════════════════════════════════════════
-     FILTRO POR SEDE
-═══════════════════════════════════════════════ -->
-<section class="seccion seccion--crema" style="padding-top:2rem; padding-bottom:2rem;">
-    <div class="container">
-        <div class="gal-filtros">
-            <button class="gal-filtro activo" data-sede="todas">
-                <i class="fas fa-th-large"></i> Todas las sedes
-            </button>
-            <?php foreach ($sedes as $sede): ?>
-            <button class="gal-filtro" data-sede="<?= $sede['id'] ?>">
-                <i class="fas fa-map-marker-alt"></i> <?= htmlspecialchars($sede['nombre']) ?>
-            </button>
-            <?php endforeach; ?>
-        </div>
-        <?php
-        // Solo las actividades que ya tienen algo publicado
-        $con_items = array_unique(array_filter(array_column($multimedia, 'actividad')));
-        ?>
-        <?php if ($con_items): ?>
-        <div class="gal-filtros gal-filtros--actividad">
-            <button class="gal-filtro gal-filtro--act activo" data-actividad="todas">Todas las actividades</button>
-            <?php foreach ($actividades as $clave => [$etiqueta, $icono]): ?>
-            <?php if (in_array($clave, $con_items, true)): ?>
-            <button class="gal-filtro gal-filtro--act" data-actividad="<?= $clave ?>">
-                <i class="fas <?= $icono ?>"></i> <?= htmlspecialchars($etiqueta) ?>
-            </button>
-            <?php endif; ?>
-            <?php endforeach; ?>
-        </div>
-        <?php endif; ?>
-    </div>
-</section>
-
-<!-- ═══════════════════════════════════════════════
-     GALERÍA PRINCIPAL
-═══════════════════════════════════════════════ -->
-<section class="seccion" style="padding-top:1.5rem;">
+<section class="seccion" style="padding-top:2.5rem;">
     <div class="container">
 
-        <?php if (empty($multimedia)): ?>
-        <!-- Estado vacío — programa aún no ha iniciado -->
+        <?php if (empty($albumes)): ?>
         <div class="gal-vacia">
             <div class="gal-vacia__icono"><i class="fas fa-images"></i></div>
             <h2>La galería se irá llenando</h2>
@@ -67,55 +37,45 @@
                 La 1ra Cohorte arrancó en <strong>septiembre 2026</strong>.
                 Aquí publicaremos fotos y videos de cada sede a medida que avancemos por Venezuela.
             </p>
-            <p style="font-size:0.9rem; color:#6b7280; margin-top:0.5rem;">
-                Sedes del itinerario: La Guaira · Barquisimeto · Acarigua · San Felipe · Valencia
-            </p>
             <a href="/registro" class="btn-cta-naranja" style="margin-top:1.5rem;">
                 <i class="fas fa-user-plus"></i> Sé parte de este programa
             </a>
         </div>
         <?php else: ?>
-        <!-- Grid de medios -->
-        <div class="gal-grid" id="gal-grid">
-            <?php foreach ($multimedia as $item): ?>
-            <div class="gal-item <?= !$item['activo'] ? 'gal-item--inactiva' : '' ?>"
-                 data-sede="<?= $item['sede_id'] ?>"
-                 data-actividad="<?= htmlspecialchars($item['actividad'] ?? '') ?>"
-                 data-tipo="<?= $item['tipo'] ?>">
-                <?php if ($item['tipo'] === 'video'): ?>
-                    <!-- Video embed -->
-                    <div class="gal-item__video">
-                        <div class="gal-item__video-thumb"
-                             onclick="abrirVideo('<?= htmlspecialchars($item['url']) ?>', '<?= htmlspecialchars(addslashes($item['titulo'])) ?>')"
-                             style="background-image:url('<?= htmlspecialchars($item['thumb_url'] ?? '') ?>')">
-                            <div class="gal-item__play"><i class="fas fa-play-circle"></i></div>
-                        </div>
-                    </div>
-                <?php else: ?>
-                    <!-- Foto -->
-                    <div class="gal-item__foto"
-                         onclick="abrirFoto('<?= htmlspecialchars($item['url']) ?>', '<?= htmlspecialchars(addslashes($item['titulo'])) ?>', '<?= htmlspecialchars(addslashes($item['descripcion'] ?? '')) ?>')"
-                         style="background-image:url('<?= htmlspecialchars($item['url']) ?>')">
-                        <?php if ($item['destacado']): ?>
-                        <span class="gal-item__destacado"><i class="fas fa-star"></i></span>
-                        <?php endif; ?>
-                    </div>
-                <?php endif; ?>
-                <div class="gal-item__info">
-                    <div class="gal-item__titulo"><?= htmlspecialchars($item['titulo']) ?></div>
-                    <div class="gal-item__sede">
-                        <i class="fas fa-map-marker-alt"></i>
-                        <?= htmlspecialchars($item['sede_nombre'] ?? '') ?>
-                        <?php if (isset($actividades[$item['actividad'] ?? ''])): ?>
-                        · <?= htmlspecialchars($actividades[$item['actividad']][0]) ?>
-                        <?php endif; ?>
-                    </div>
-                </div>
-            </div>
+
+        <?php $con_albumes = array_unique(array_column($albumes, 'sede_id')); ?>
+        <?php if (count($con_albumes) > 1): ?>
+        <div class="gal-filtros">
+            <button class="gal-filtro activo" data-sede="todas">Todas las ciudades</button>
+            <?php foreach ($sedes as $sede): if (!in_array($sede['id'], $con_albumes)) continue; ?>
+            <button class="gal-filtro" data-sede="<?= $sede['id'] ?>"><?= htmlspecialchars($sede['nombre']) ?></button>
             <?php endforeach; ?>
         </div>
         <?php endif; ?>
 
+        <div class="alb-grid">
+            <?php foreach ($albumes as $a): ?>
+            <a href="/galeria?album=<?= $a['id'] ?>" class="alb-card" data-sede="<?= $a['sede_id'] ?>">
+                <div class="alb-card__portada">
+                    <?php if ($a['portada']): ?>
+                    <img src="<?= htmlspecialchars($a['portada']) ?>" alt="<?= htmlspecialchars($a['titulo']) ?>" loading="lazy">
+                    <?php else: ?>
+                    <i class="fas fa-images"></i>
+                    <?php endif; ?>
+                    <span class="alb-card__conteo">
+                        <?php if ($a['fotos']): ?><i class="fas fa-image"></i> <?= (int) $a['fotos'] ?><?php endif; ?>
+                        <?php if ($a['videos']): ?>&nbsp;<i class="fas fa-play"></i> <?= (int) $a['videos'] ?><?php endif; ?>
+                    </span>
+                </div>
+                <div class="alb-card__info">
+                    <h3><?= htmlspecialchars($a['titulo']) ?></h3>
+                    <span><i class="fas fa-location-dot"></i> <?= htmlspecialchars($a['sede_nombre']) ?>
+                        <?= $a['fecha'] ? ' · ' . $fecha_txt($a['fecha'], false) : '' ?></span>
+                </div>
+            </a>
+            <?php endforeach; ?>
+        </div>
+        <?php endif; ?>
     </div>
 </section>
 
@@ -167,79 +127,147 @@
     </div>
 </section>
 
-<!-- Modal foto ───────────────────────────────────────── -->
-<div class="gal-modal" id="gal-modal" style="display:none;" onclick="cerrarModal()">
-    <div class="gal-modal__box" onclick="event.stopPropagation()">
-        <button class="gal-modal__cerrar" onclick="cerrarModal()"><i class="fas fa-times"></i></button>
-        <img src="" alt="" id="gal-modal-img" class="gal-modal__img">
-        <div class="gal-modal__caption">
-            <strong id="gal-modal-titulo"></strong>
-            <span id="gal-modal-desc"></span>
-        </div>
-    </div>
-</div>
 
-<!-- Modal video ──────────────────────────────────────── -->
-<div class="gal-modal" id="gal-modal-video" style="display:none;" onclick="cerrarModalVideo()">
-    <div class="gal-modal__box gal-modal__box--video" onclick="event.stopPropagation()">
-        <button class="gal-modal__cerrar" onclick="cerrarModalVideo()"><i class="fas fa-times"></i></button>
-        <div class="gal-modal__iframe-wrap">
-            <iframe id="gal-modal-iframe" src="" frameborder="0" allowfullscreen></iframe>
-        </div>
-        <div class="gal-modal__caption">
-            <strong id="gal-modal-video-titulo"></strong>
-        </div>
+<?php else: ?>
+<!-- ═══════════════════════════════════════════════
+     UN ÁLBUM
+═══════════════════════════════════════════════ -->
+<section class="alb-head">
+    <div class="container">
+        <a href="/galeria" class="alb-head__volver"><i class="fas fa-arrow-left"></i> Todos los álbumes</a>
+        <h1><?= htmlspecialchars($album['titulo']) ?></h1>
+        <p class="alb-head__meta">
+            <span><i class="fas fa-location-dot"></i> <?= htmlspecialchars($album['sede_nombre'] . ', ' . $album['sede_estado']) ?></span>
+            <?php if ($album['fecha']): ?><span><i class="fas fa-calendar"></i> <?= $fecha_txt($album['fecha'], true) ?></span><?php endif; ?>
+            <?php if (!empty($actividades[$album['actividad']])): ?>
+            <span><i class="fas <?= $actividades[$album['actividad']][1] ?>"></i> <?= htmlspecialchars($actividades[$album['actividad']][0]) ?></span>
+            <?php endif; ?>
+        </p>
+        <?php if ($album['descripcion']): ?><p class="alb-head__desc"><?= nl2br(htmlspecialchars($album['descripcion'])) ?></p><?php endif; ?>
     </div>
+</section>
+
+<section class="seccion" style="padding-top:2rem;">
+    <div class="container">
+        <?php if (empty($items)): ?>
+        <div class="gal-vacia"><div class="gal-vacia__icono"><i class="fas fa-images"></i></div><h2>Este álbum todavía no tiene fotos</h2></div>
+        <?php else: ?>
+        <div class="alb-fotos">
+            <?php foreach ($items as $i => $item): ?>
+            <button type="button" class="alb-foto" data-i="<?= $i ?>" aria-label="Abrir <?= $item['tipo'] === 'video' ? 'video' : 'foto' ?> <?= $i + 1 ?>">
+                <?php if ($item['thumb_url'] || $item['tipo'] === 'foto'): ?>
+                <img src="<?= htmlspecialchars($item['thumb_url'] ?: $item['url']) ?>" alt="<?= htmlspecialchars($item['descripcion'] ?: $album['titulo']) ?>" loading="lazy">
+                <?php else: ?>
+                <span class="alb-foto__sin"><i class="fab fa-youtube"></i></span>
+                <?php endif; ?>
+                <?php if ($item['tipo'] === 'video'): ?><span class="alb-foto__play"><i class="fas fa-play"></i></span><?php endif; ?>
+            </button>
+            <?php endforeach; ?>
+        </div>
+        <?php endif; ?>
+    </div>
+</section>
+
+<!-- Visor a pantalla completa ─────────────────────────── -->
+<div class="visor" id="visor" hidden>
+    <div class="visor__barra">
+        <span class="visor__conteo" id="visor-conteo"></span>
+        <a class="visor__btn" id="visor-bajar" title="Descargar" download><i class="fas fa-download"></i></a>
+        <button type="button" class="visor__btn" id="visor-cerrar" title="Cerrar (Esc)"><i class="fas fa-times"></i></button>
+    </div>
+    <button type="button" class="visor__nav visor__nav--ant" id="visor-ant" title="Anterior"><i class="fas fa-chevron-left"></i></button>
+    <div class="visor__escena" id="visor-escena"></div>
+    <button type="button" class="visor__nav visor__nav--sig" id="visor-sig" title="Siguiente"><i class="fas fa-chevron-right"></i></button>
+    <p class="visor__pie" id="visor-pie"></p>
 </div>
 
 <script>
-// Filtros por sede y por actividad; se combinan
-const filtro = { sede: 'todas', actividad: 'todas' };
-document.querySelectorAll('.gal-filtro').forEach(btn => {
-    btn.addEventListener('click', function() {
-        const campo = 'actividad' in this.dataset ? 'actividad' : 'sede';
-        document.querySelectorAll(campo === 'actividad' ? '.gal-filtro--act' : '.gal-filtro:not(.gal-filtro--act)')
-            .forEach(b => b.classList.remove('activo'));
-        this.classList.add('activo');
-        filtro[campo] = this.dataset[campo];
-        document.querySelectorAll('.gal-item').forEach(item => {
-            const ok = (filtro.sede === 'todas' || item.dataset.sede === filtro.sede)
-                && (filtro.actividad === 'todas' || item.dataset.actividad === filtro.actividad);
-            item.style.display = ok ? '' : 'none';
+(() => {
+    const items = <?= json_encode(array_map(fn($it) => [
+        'tipo'  => $it['tipo'],
+        'url'   => $it['tipo'] === 'video' ? GaleriaModel::urlEmbed($it['url']) : $it['url'],
+        'pie'   => $it['descripcion'] ?? '',
+    ], $items), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?>;
+    const visor = document.getElementById('visor');
+    const escena = document.getElementById('visor-escena');
+    let actual = 0;
+
+    function mostrar(i) {
+        actual = (i + items.length) % items.length;
+        const it = items[actual];
+        escena.innerHTML = '';
+        if (it.tipo === 'video') {
+            const f = document.createElement('iframe');
+            f.src = it.url;
+            f.allow = 'autoplay; fullscreen; picture-in-picture';
+            f.allowFullscreen = true;
+            escena.appendChild(f);
+        } else {
+            const img = document.createElement('img');
+            img.src = it.url;
+            img.alt = it.pie;
+            escena.appendChild(img);
+        }
+        document.getElementById('visor-conteo').textContent = (actual + 1) + ' / ' + items.length;
+        document.getElementById('visor-pie').textContent = it.pie;
+        const bajar = document.getElementById('visor-bajar');
+        bajar.hidden = it.tipo === 'video';
+        bajar.href = it.url;
+        // Se adelantan la anterior y la siguiente para que pasar sea instantáneo
+        [actual - 1, actual + 1].forEach(j => {
+            const vecino = items[(j + items.length) % items.length];
+            if (vecino.tipo === 'foto') new Image().src = vecino.url;
         });
+    }
+    function abrir(i) {
+        visor.hidden = false;
+        document.body.style.overflow = 'hidden';
+        mostrar(i);
+    }
+    function cerrar() {
+        visor.hidden = true;
+        escena.innerHTML = '';
+        document.body.style.overflow = '';
+    }
+
+    document.querySelectorAll('.alb-foto').forEach(b => b.addEventListener('click', () => abrir(+b.dataset.i)));
+    document.getElementById('visor-cerrar').onclick = cerrar;
+    document.getElementById('visor-ant').onclick = () => mostrar(actual - 1);
+    document.getElementById('visor-sig').onclick = () => mostrar(actual + 1);
+    escena.addEventListener('click', e => { if (e.target === escena) cerrar(); });
+    document.addEventListener('keydown', e => {
+        if (visor.hidden) return;
+        if (e.key === 'Escape') cerrar();
+        if (e.key === 'ArrowLeft') mostrar(actual - 1);
+        if (e.key === 'ArrowRight') mostrar(actual + 1);
     });
-});
 
-function abrirFoto(url, titulo, desc) {
-    document.getElementById('gal-modal-img').src   = url;
-    document.getElementById('gal-modal-titulo').textContent = titulo;
-    document.getElementById('gal-modal-desc').textContent   = desc;
-    document.getElementById('gal-modal').style.display = 'flex';
-    document.body.style.overflow = 'hidden';
-}
+    // Deslizar con el dedo
+    let x0 = null, y0 = null;
+    escena.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+    escena.addEventListener('touchend', e => {
+        if (x0 === null) return;
+        const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+        if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) mostrar(actual + (dx < 0 ? 1 : -1));
+        else if (dy > 90 && Math.abs(dy) > Math.abs(dx)) cerrar();
+        x0 = null;
+    });
 
-function cerrarModal() {
-    document.getElementById('gal-modal').style.display = 'none';
-    document.body.style.overflow = '';
-}
-
-function abrirVideo(url, titulo) {
-    document.getElementById('gal-modal-iframe').src = url;
-    document.getElementById('gal-modal-video-titulo').textContent = titulo;
-    document.getElementById('gal-modal-video').style.display = 'flex';
-    document.body.style.overflow = 'hidden';
-}
-
-function cerrarModalVideo() {
-    document.getElementById('gal-modal-iframe').src = '';
-    document.getElementById('gal-modal-video').style.display = 'none';
-    document.body.style.overflow = '';
-}
-
-document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') { cerrarModal(); cerrarModalVideo(); }
-});
+    if (items.length < 2) document.querySelectorAll('.visor__nav').forEach(b => b.hidden = true);
+})();
 </script>
+<?php endif; ?>
+
+<?php if (!$album): ?>
+<script>
+document.querySelectorAll('.gal-filtro').forEach(btn => btn.addEventListener('click', () => {
+    document.querySelectorAll('.gal-filtro').forEach(b => b.classList.toggle('activo', b === btn));
+    document.querySelectorAll('.alb-card').forEach(c => {
+        c.style.display = btn.dataset.sede === 'todas' || c.dataset.sede === btn.dataset.sede ? '' : 'none';
+    });
+}));
+</script>
+<?php endif; ?>
 
 <style>
 /* ── Hero ─────────────────────────────────────────────── */
@@ -268,10 +296,9 @@ document.addEventListener('keydown', e => {
 .gal-hero__titulo em { color: var(--dorado); font-style: normal; }
 .gal-hero__sub { color: rgba(255,255,255,0.85); font-size: 1.05rem; }
 
-/* ── Filtros ──────────────────────────────────────────── */
-.gal-filtros {
-    display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center;
-}
+
+/* ── Filtro por ciudad ────────────────────────────────── */
+.gal-filtros { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center; margin-bottom: 2rem; }
 .gal-filtro {
     background: white; border: 2px solid #e2e8f0; color: #64748b;
     padding: 0.5rem 1.1rem; border-radius: 2rem; font-size: 0.82rem; font-weight: 600;
@@ -279,41 +306,79 @@ document.addEventListener('keydown', e => {
 }
 .gal-filtro:hover { border-color: var(--verde); color: var(--verde); }
 .gal-filtro.activo { background: var(--verde); border-color: var(--verde); color: white; }
-.gal-filtros--actividad { margin-top: 0.75rem; }
-.gal-filtro--act.activo { background: var(--dorado); border-color: var(--dorado); color: #1a2530; }
 
-/* ── Grid galería ─────────────────────────────────────── */
-.gal-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-    gap: 1.25rem;
+/* ── Tarjetas de álbum ────────────────────────────────── */
+.alb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 1.5rem; }
+.alb-card {
+    display: block; background: white; border-radius: 1rem; overflow: hidden; color: inherit;
+    text-decoration: none; box-shadow: 0 2px 12px rgba(0,0,0,0.07); transition: transform .25s, box-shadow .25s;
 }
-.gal-item { border-radius: 0.75rem; overflow: hidden; box-shadow: 0 2px 12px rgba(0,0,0,0.08); background: white; }
-.gal-item__foto {
-    height: 200px; background-size: cover; background-position: center;
-    cursor: pointer; position: relative; transition: transform 0.3s;
-    background-color: var(--verde-light);
+.alb-card:hover { transform: translateY(-4px); box-shadow: 0 12px 28px rgba(0,0,0,0.12); }
+.alb-card__portada {
+    aspect-ratio: 4 / 3; background: var(--verde-light); position: relative; overflow: hidden;
+    display: flex; align-items: center; justify-content: center; color: var(--verde); font-size: 2.5rem;
 }
-.gal-item__foto:hover { transform: scale(1.02); }
-.gal-item__destacado {
-    position: absolute; top: 0.75rem; right: 0.75rem;
-    background: var(--dorado); color: white;
-    width: 1.75rem; height: 1.75rem; border-radius: 50%;
-    display: flex; align-items: center; justify-content: center; font-size: 0.7rem;
+.alb-card__portada img { width: 100%; height: 100%; object-fit: cover; transition: transform .5s; }
+.alb-card:hover .alb-card__portada img { transform: scale(1.05); }
+.alb-card__conteo {
+    position: absolute; right: .75rem; bottom: .75rem; background: rgba(0,0,0,.65); color: white;
+    font-size: .75rem; font-weight: 600; padding: .3rem .7rem; border-radius: 2rem; backdrop-filter: blur(4px);
 }
-.gal-item__video-thumb {
-    height: 200px; background-size: cover; background-position: center;
-    cursor: pointer; position: relative; background-color: #1e293b;
-    display: flex; align-items: center; justify-content: center;
+.alb-card__info { padding: 1rem 1.15rem 1.15rem; }
+.alb-card__info h3 { font-size: 1.05rem; color: var(--verde-dark); margin: 0 0 .3rem; line-height: 1.3; }
+.alb-card__info span { font-size: .8rem; color: #64748b; }
+.alb-card__info i { color: var(--dorado); margin-right: .2rem; }
+
+/* ── Cabecera de un álbum ─────────────────────────────── */
+.alb-head { background: linear-gradient(160deg, #0f5a45 0%, #167a5e 100%); color: white; padding: 2.5rem 0 2rem; }
+.alb-head__volver { color: rgba(255,255,255,.8); font-size: .85rem; text-decoration: none; }
+.alb-head__volver:hover { color: white; }
+.alb-head h1 { font-size: clamp(1.6rem, 4vw, 2.4rem); font-weight: 900; margin: .75rem 0 .5rem; color: white; }
+.alb-head__meta { display: flex; flex-wrap: wrap; gap: .4rem 1.25rem; font-size: .88rem; color: rgba(255,255,255,.88); margin: 0; }
+.alb-head__meta i { color: var(--dorado); margin-right: .3rem; }
+.alb-head__desc { max-width: 720px; margin: .9rem 0 0; color: rgba(255,255,255,.9); line-height: 1.6; }
+
+/* ── Fotos del álbum: columnas tipo mosaico ───────────── */
+.alb-fotos { columns: 3 260px; column-gap: .75rem; }
+.alb-foto {
+    display: block; width: 100%; margin: 0 0 .75rem; padding: 0; border: 0; cursor: zoom-in;
+    border-radius: .6rem; overflow: hidden; position: relative; background: var(--verde-light); break-inside: avoid;
 }
-.gal-item__play {
-    font-size: 3.5rem; color: white; opacity: 0.9; transition: transform 0.2s, opacity 0.2s;
+.alb-foto img { display: block; width: 100%; height: auto; transition: transform .4s, filter .4s; }
+.alb-foto:hover img { transform: scale(1.03); filter: brightness(1.05); }
+.alb-foto__sin { display: flex; aspect-ratio: 16 / 9; align-items: center; justify-content: center; font-size: 2.5rem; color: #dc2626; }
+.alb-foto__play {
+    position: absolute; inset: 0; margin: auto; width: 3.5rem; height: 3.5rem; border-radius: 50%;
+    background: rgba(0,0,0,.6); color: white; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;
 }
-.gal-item__video-thumb:hover .gal-item__play { transform: scale(1.1); opacity: 1; }
-.gal-item__info { padding: 0.75rem 1rem; }
-.gal-item__titulo { font-size: 0.85rem; font-weight: 600; color: #1e293b; margin-bottom: 0.25rem; }
-.gal-item__sede { font-size: 0.75rem; color: var(--gris); }
-.gal-item__sede i { color: var(--verde); margin-right: 0.25rem; }
+
+/* ── Visor a pantalla completa ────────────────────────── */
+.visor { position: fixed; inset: 0; z-index: 100000; background: #0a0f0d; display: flex; align-items: center; justify-content: center; }
+.visor[hidden] { display: none; }
+.visor__escena { position: absolute; inset: 3.5rem 4.5rem 3.5rem; display: flex; align-items: center; justify-content: center; }
+.visor__escena img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: .25rem; user-select: none; }
+.visor__escena iframe { width: min(100%, 1100px); aspect-ratio: 16 / 9; max-height: 100%; border: 0; border-radius: .5rem; background: black; }
+.visor__barra { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: .5rem; padding: .75rem 1rem; z-index: 2; }
+.visor__conteo { flex: 1; color: rgba(255,255,255,.8); font-size: .85rem; font-weight: 600; }
+.visor__btn {
+    width: 2.6rem; height: 2.6rem; border-radius: 50%; border: 0; background: rgba(255,255,255,.12); color: white;
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-size: 1rem; text-decoration: none;
+}
+.visor__btn:hover { background: rgba(255,255,255,.25); }
+.visor__nav {
+    position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; width: 3rem; height: 3rem; border-radius: 50%;
+    border: 0; background: rgba(255,255,255,.12); color: white; cursor: pointer; font-size: 1.1rem;
+}
+.visor__nav:hover { background: rgba(255,255,255,.25); }
+.visor__nav--ant { left: 1rem; }
+.visor__nav--sig { right: 1rem; }
+.visor__pie { position: absolute; bottom: 0; left: 0; right: 0; margin: 0; padding: .9rem 1.5rem; text-align: center; color: rgba(255,255,255,.85); font-size: .9rem; }
+@media (max-width: 700px) {
+    .visor__escena { inset: 3.5rem 0 3rem; }
+    .visor__nav { display: none; }
+    .alb-fotos { columns: 2 140px; column-gap: .5rem; }
+    .alb-foto { margin-bottom: .5rem; }
+}
 
 /* ── Estado vacío ─────────────────────────────────────── */
 .gal-vacia {
@@ -350,33 +415,6 @@ document.addEventListener('keydown', e => {
 .sede-card__estado { font-size: 0.75rem; color: #94a3b8; margin-bottom: 0.5rem; }
 .sede-card__mes { font-size: 0.75rem; color: var(--dorado-dark); font-weight: 600; }
 .sede-card__mes i { margin-right: 0.25rem; }
-
-/* ── Modals ───────────────────────────────────────────── */
-.gal-modal {
-    position: fixed; inset: 0; background: rgba(0,0,0,0.9);
-    display: flex; align-items: center; justify-content: center; z-index: 9999;
-    padding: 1.5rem;
-}
-.gal-modal__box {
-    background: white; border-radius: 1rem; overflow: hidden;
-    max-width: 880px; width: 100%; position: relative; max-height: 90vh;
-    display: flex; flex-direction: column;
-}
-.gal-modal__box--video { max-width: 900px; }
-.gal-modal__cerrar {
-    position: absolute; top: 0.75rem; right: 0.75rem; z-index: 10;
-    width: 2rem; height: 2rem; background: rgba(0,0,0,0.6); color: white;
-    border: none; border-radius: 50%; cursor: pointer; font-size: 0.85rem;
-    display: flex; align-items: center; justify-content: center;
-}
-.gal-modal__img { width: 100%; max-height: 70vh; object-fit: contain; background: #000; }
-.gal-modal__iframe-wrap { position: relative; padding-bottom: 56.25%; height: 0; }
-.gal-modal__iframe-wrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; }
-.gal-modal__caption {
-    padding: 1rem 1.5rem; display: flex; flex-direction: column; gap: 0.25rem;
-}
-.gal-modal__caption strong { font-size: 0.95rem; color: #1e293b; }
-.gal-modal__caption span { font-size: 0.83rem; color: #6b7280; }
 
 .seccion-label {
     display: inline-block; font-size: 0.72rem; font-weight: 700;

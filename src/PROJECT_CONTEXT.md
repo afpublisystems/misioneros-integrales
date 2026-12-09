@@ -932,15 +932,23 @@ admin de la galería (`/admin/galeria`) está hecha.
 - **Flash session key:** `$_SESSION['flash_colabora']` (separada del flash global del admin)
 - **Vista admin `/admin/colaboradores`:** implementada — tabla filtrable + KPIs + aprobar/eliminar + modal
 
-## GALERÍA ADMIN — Notas técnicas
+## GALERÍA POR ÁLBUMES (migración 022)
 
-- **Ruta:** GET/POST `/admin/galeria`
-- **Sede seleccionada:** `?sede=ID` — los datos de sede se obtienen de `$sedes` (array ya cargado) sin query extra
-- **Tipos:** `foto` (upload a `/public/uploads/galeria/`) o `video` (URL YouTube/Vimeo)
-- **Thumbnail YouTube auto:** `https://img.youtube.com/vi/{VIDEO_ID}/mqdefault.jpg`
-- **Nombre de archivo:** `gal_{sede_id}_{bin2hex(random_bytes(8))}.{ext}` — collision-proof
-- **Validación upload:** MIME real via `finfo_file()` + extensión + tamaño ≤ 5MB
-- **Acciones:** subir, eliminar (borra archivo físico si foto), toggle_activo, toggle_destacado
+- **Tablas:** `albumes` (titulo, descripcion, fecha, sede_id, actividad, portada_id, publicado) y
+  `multimedia.album_id`. Cada foto o video pertenece a un álbum; `multimedia.sede_id` sigue al álbum.
+  La migración repartió lo que ya había en un álbum por ciudad + actividad.
+- **Modelo:** `GaleriaModel` (álbumes, ítems, portada, miniaturas, `urlEmbed()` para YouTube/Vimeo).
+- **Panel** `/admin/galeria`: cuadrícula de álbumes; `?album=ID` abre uno para subir fotos o videos,
+  elegir portada (estrella), ocultar o eliminar. Un álbum solo se borra vacío; si no, se despublica.
+- **Miniaturas sin GD:** el navegador achica la foto (1920 px, JPEG 0.82) y además genera una
+  miniatura de 600 px que sube como `miniatura`. Se guarda junto al original con sufijo `_t`
+  (`gal_1_abc.jpg` → `gal_1_abc_t.jpg`). Fotos viejas sin miniatura (`thumb_url = url`): el álbum
+  muestra el botón «Generar miniaturas», que las baja, las achica en el navegador y las sube.
+- **Pública:** `/galeria` lista álbumes publicados con algo visible (filtro por ciudad);
+  `/galeria?album=ID` muestra el mosaico (miniaturas, `loading="lazy"`) y el visor a pantalla
+  completa (flechas, teclado, deslizar, deslizar hacia abajo cierra, precarga la anterior y la siguiente).
+- **Validación de subida:** MIME real con `finfo`, ≤ 5 MB la foto y ≤ 1 MB la miniatura; nombre aleatorio.
+- **Actividades:** `Controller::ACTIVIDADES_GALERIA`; ahora es atributo del álbum.
 
 ## NOTAS TÉCNICAS IMPORTANTES
 

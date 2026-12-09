@@ -14,13 +14,18 @@ $es_admin = $_SESSION['usuario_rol'] === 'admin';
 <div class="admin-header">
     <div>
         <h1><?= htmlspecialchars($titulo) ?></h1>
-        <p>Administra las fotos y videos de cada sede del itinerario</p>
+        <p>Fotos y videos organizados por álbum</p>
     </div>
+    <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+    <button type="button" class="btn btn--verde" onclick="abrirAlbum(null)">
+        <i class="fas fa-plus"></i> Nuevo álbum
+    </button>
     <?php if ($es_admin): ?>
     <button type="button" class="btn btn--outline" onclick="alternarCiudades()">
         <i class="fas fa-city"></i> Editar ciudades
     </button>
     <?php endif; ?>
+    </div>
 </div>
 
 <?php if ($flash): ?>
@@ -147,89 +152,102 @@ $es_admin = $_SESSION['usuario_rol'] === 'admin';
 </div>
 <?php endif; ?>
 
-<!-- Sedes ──────────────────────────────────────────────────── -->
-<div class="galeria-sedes-grid">
-    <?php foreach ($sedes as $sede): ?>
-    <?php $activa = $sede_sel && $sede_sel['id'] == $sede['id']; ?>
-    <a href="/admin/galeria?sede=<?= $sede['id'] ?>"
-       class="galeria-sede-card <?= $activa ? 'galeria-sede-card--activa' : '' ?> <?= $sede['activa'] ? '' : 'galeria-sede-card--inactiva' ?>">
-        <div class="galeria-sede-card__icon">
-            <i class="fas fa-map-marker-alt"></i>
+<?php
+$fecha_larga = function (?string $f): string {
+    if (!$f) return 'Sin fecha';
+    $meses = ['', 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+    $t = strtotime($f);
+    return (int) date('j', $t) . ' de ' . $meses[(int) date('n', $t)] . ' ' . date('Y', $t);
+};
+$sedes_activas = array_filter($sedes, fn($s) => $s['activa'] || ($album && $s['id'] == $album['sede_id']));
+?>
+
+<?php if (!$album): ?>
+<!-- Álbumes ────────────────────────────────────────────────── -->
+<?php if (empty($albumes)): ?>
+<div class="galeria-empty">
+    <i class="fas fa-images"></i>
+    <p>Todavía no hay álbumes. Crea el primero con el botón «Nuevo álbum».</p>
+</div>
+<?php else: ?>
+<div class="alb-grid">
+    <?php foreach ($albumes as $a): ?>
+    <a href="/admin/galeria?album=<?= $a['id'] ?>" class="alb-card <?= $a['publicado'] ? '' : 'alb-card--oculto' ?>">
+        <div class="alb-card__portada">
+            <?php if ($a['portada']): ?>
+            <img src="<?= htmlspecialchars($a['portada']) ?>" alt="" loading="lazy">
+            <?php else: ?>
+            <i class="fas fa-images"></i>
+            <?php endif; ?>
+            <?php if (!$a['publicado']): ?><span class="alb-card__estado">No publicado</span><?php endif; ?>
         </div>
-        <div class="galeria-sede-card__info">
-            <div class="galeria-sede-card__nombre"><?= htmlspecialchars($sede['nombre']) ?></div>
-            <div class="galeria-sede-card__estado">
-                <?= $sede['activa'] ? htmlspecialchars($sede['estado'] . ' · ' . $sede['mes']) : 'Inactiva · no sale en el sitio' ?>
-            </div>
-        </div>
-        <div class="galeria-sede-card__badge">
-            <?= $sede['total_items'] ?> ítem<?= $sede['total_items'] != 1 ? 's' : '' ?>
+        <div class="alb-card__info">
+            <strong><?= htmlspecialchars($a['titulo']) ?></strong>
+            <span><?= htmlspecialchars($a['sede_nombre']) ?> · <?= $fecha_larga($a['fecha']) ?></span>
+            <span><?= (int) $a['fotos'] ?> foto<?= $a['fotos'] == 1 ? '' : 's' ?><?= $a['videos'] ? ' · ' . (int) $a['videos'] . ' video' . ($a['videos'] == 1 ? '' : 's') : '' ?></span>
         </div>
     </a>
     <?php endforeach; ?>
 </div>
-
-<?php if (!$sede_sel): ?>
-<!-- Estado vacío — no hay sede seleccionada -->
-<div class="galeria-empty">
-    <i class="fas fa-hand-pointer"></i>
-    <p>Selecciona una sede para gestionar su galería</p>
-</div>
+<?php endif; ?>
 
 <?php else: ?>
-<!-- Panel de gestión de la sede seleccionada ─────────────── -->
+<!-- Un álbum ───────────────────────────────────────────────── -->
+<div class="alb-cabecera">
+    <a href="/admin/galeria" class="btn btn--outline btn--sm"><i class="fas fa-arrow-left"></i> Álbumes</a>
+    <div class="alb-cabecera__txt">
+        <h2><?= htmlspecialchars($album['titulo']) ?>
+            <?php if (!$album['publicado']): ?><span class="badge badge--borrador">No publicado</span><?php endif; ?>
+        </h2>
+        <p><?= htmlspecialchars($album['sede_nombre']) ?> · <?= $fecha_larga($album['fecha']) ?>
+           <?= $album['actividad'] ? ' · ' . htmlspecialchars($actividades[$album['actividad']][0] ?? '') : '' ?></p>
+    </div>
+    <div class="alb-cabecera__acciones">
+        <button type="button" class="btn btn--outline btn--sm" data-editar-album="<?= htmlspecialchars(json_encode(array_intersect_key($album, array_flip(['id', 'titulo', 'descripcion', 'fecha', 'sede_id', 'actividad', 'publicado']))), ENT_QUOTES) ?>">
+            <i class="fas fa-pen"></i> Editar álbum
+        </button>
+        <?php if ($album['publicado']): ?>
+        <a href="/galeria?album=<?= $album['id'] ?>" target="_blank" class="btn btn--outline btn--sm"><i class="fas fa-up-right-from-square"></i> Ver en el sitio</a>
+        <?php endif; ?>
+        <?php if (empty($items)): ?>
+        <form method="POST" action="/admin/galeria" onsubmit="return confirm('¿Eliminar este álbum vacío?')" style="display:inline">
+            <?= csrf_field() ?>
+            <input type="hidden" name="accion" value="eliminar_album">
+            <input type="hidden" name="album_id" value="<?= $album['id'] ?>">
+            <button type="submit" class="btn btn--outline btn--sm"><i class="fas fa-trash"></i> Eliminar</button>
+        </form>
+        <?php endif; ?>
+    </div>
+</div>
+
 <div class="galeria-panel">
 
-    <!-- Agregar ítem ─────────────────────────── -->
+    <!-- Agregar fotos o videos ───────────────── -->
     <div class="admin-panel">
         <div class="admin-panel__header">
-            <h2><i class="fas fa-plus-circle"></i> Agregar a <?= htmlspecialchars($sede_sel['nombre']) ?></h2>
+            <h2><i class="fas fa-plus-circle"></i> Agregar al álbum</h2>
         </div>
         <div class="galeria-add-tabs">
             <button type="button" class="galeria-tab galeria-tab--activo" onclick="cambiarTipoMedia('foto', this)">
-                <i class="fas fa-image"></i> Foto
+                <i class="fas fa-image"></i> Fotos
             </button>
             <button type="button" class="galeria-tab" onclick="cambiarTipoMedia('video', this)">
-                <i class="fab fa-youtube"></i> Video
+                <i class="fab fa-youtube"></i> Videos
             </button>
         </div>
 
         <form method="POST" action="/admin/galeria" enctype="multipart/form-data" class="galeria-form" id="form-subir">
             <?= csrf_field() ?>
             <input type="hidden" name="accion"   value="subir">
-            <input type="hidden" name="sede_id"  value="<?= $sede_sel['id'] ?>">
+            <input type="hidden" name="album_id" value="<?= $album['id'] ?>">
             <input type="hidden" name="tipo"     id="tipo-hidden" value="foto">
 
-            <div class="galeria-form__row">
-                <div class="form-grupo" style="flex:1">
-                    <label>Título *</label>
-                    <input type="text" name="titulo" required placeholder="Ej. Inauguración sede La Guaira">
-                </div>
-                <div class="form-grupo" style="flex:0 0 140px">
-                    <label>&nbsp;</label>
-                    <label class="galeria-check-label">
-                        <input type="checkbox" name="destacado" value="1"> Destacar
-                    </label>
-                </div>
-            </div>
-
             <div class="form-grupo">
-                <label>Actividad</label>
-                <select name="actividad">
-                    <option value="">Sin actividad</option>
-                    <?php foreach ($actividades as $clave => [$etiqueta]): ?>
-                    <option value="<?= $clave ?>"><?= htmlspecialchars($etiqueta) ?></option>
-                    <?php endforeach; ?>
-                </select>
+                <label>Pie de foto (opcional)</label>
+                <input type="text" name="descripcion" maxlength="255" placeholder="Ej. Culto de inauguración">
+                <small style="color:#64748b">Si subes varias juntas, todas llevan este pie. Si lo dejas vacío, sale solo el nombre del álbum.</small>
             </div>
 
-            <div class="form-grupo">
-                <label>Descripción (opcional)</label>
-                <input type="text" name="descripcion" placeholder="Breve descripción del contenido">
-                <small style="color:#64748b">Si subes varias fotos o videos juntos, todos llevan este título y esta descripción.</small>
-            </div>
-
-            <!-- Zona foto -->
             <div id="zona-foto">
                 <div class="form-grupo">
                     <label>Fotos (JPG, PNG, WEBP o GIF)</label>
@@ -240,13 +258,12 @@ $es_admin = $_SESSION['usuario_rol'] === 'admin';
                         <input type="file" id="archivo-input" accept="image/*" multiple
                                style="display:none" onchange="agregarFotos(this.files); this.value = ''">
                     </div>
-                    <small style="color:#64748b">Las fotos pesadas se achican solas antes de subir, sin que se note en pantalla.</small>
+                    <small style="color:#64748b">Antes de subir, cada foto se achica sola y se le saca una miniatura para que la galería cargue rápido.</small>
                     <div class="galeria-cola" id="cola-fotos"></div>
                     <div class="galeria-cola__resumen" id="cola-resumen" hidden></div>
                 </div>
             </div>
 
-            <!-- Zona video -->
             <div id="zona-video" style="display:none">
                 <div class="form-grupo">
                     <label>Enlaces de los videos (YouTube o Vimeo)</label>
@@ -258,107 +275,67 @@ $es_admin = $_SESSION['usuario_rol'] === 'admin';
 
             <div class="galeria-form__footer">
                 <button type="submit" class="btn btn--verde" id="btn-subir">
-                    <i class="fas fa-save"></i> <span id="btn-subir-texto">Guardar</span>
+                    <i class="fas fa-upload"></i> <span id="btn-subir-texto">Subir</span>
                 </button>
             </div>
         </form>
     </div>
 
-    <!-- Grid de ítems existentes ─────────────── -->
+    <?php if ($pendientes): ?>
+    <div class="alerta alerta--info alb-pendientes" id="aviso-miniaturas">
+        <i class="fas fa-bolt"></i>
+        <span><?= count($pendientes) ?> foto<?= count($pendientes) === 1 ? '' : 's' ?> de este álbum no
+        tiene<?= count($pendientes) === 1 ? '' : 'n' ?> miniatura y hace<?= count($pendientes) === 1 ? '' : 'n' ?> que la galería cargue lento.</span>
+        <button type="button" class="btn btn--sm btn--verde" id="btn-miniaturas"
+                data-pendientes="<?= htmlspecialchars(json_encode($pendientes), ENT_QUOTES) ?>">Generar miniaturas</button>
+    </div>
+    <?php endif; ?>
+
+    <!-- Fotos y videos del álbum ─────────────── -->
     <div class="admin-panel">
         <div class="admin-panel__header">
-            <h2><i class="fas fa-th"></i> Ítems de <?= htmlspecialchars($sede_sel['nombre']) ?>
-                <span class="badge-count"><?= count($items) ?></span>
-            </h2>
+            <h2><i class="fas fa-th"></i> En este álbum <span class="badge-count"><?= count($items) ?></span></h2>
         </div>
 
         <?php if (empty($items)): ?>
         <div class="galeria-empty-items">
             <i class="fas fa-photo-video"></i>
-            <p>Aún no hay fotos ni videos para esta sede</p>
+            <p>Este álbum todavía está vacío</p>
         </div>
         <?php else: ?>
         <div class="galeria-items-grid">
-            <?php foreach ($items as $item): ?>
+            <?php foreach ($items as $item):
+                $es_portada = (int) $album['portada_id'] === (int) $item['id']; ?>
             <div class="galeria-item <?= !$item['activo'] ? 'galeria-item--inactivo' : '' ?>">
-
-                <!-- Thumbnail -->
                 <div class="galeria-item__thumb">
-                    <?php if ($item['tipo'] === 'video'): ?>
-                        <?php if ($item['thumb_url']): ?>
-                            <img src="<?= htmlspecialchars($item['thumb_url']) ?>" alt="<?= htmlspecialchars($item['titulo']) ?>">
-                        <?php else: ?>
-                            <div class="galeria-item__no-thumb">
-                                <i class="fab fa-youtube"></i>
-                            </div>
-                        <?php endif; ?>
-                        <div class="galeria-item__play"><i class="fas fa-play"></i></div>
+                    <?php if ($item['tipo'] === 'video' && !$item['thumb_url']): ?>
+                        <div class="galeria-item__no-thumb"><i class="fab fa-youtube"></i></div>
                     <?php else: ?>
-                        <img src="<?= htmlspecialchars($item['url']) ?>" alt="<?= htmlspecialchars($item['titulo']) ?>">
+                        <img src="<?= htmlspecialchars($item['thumb_url'] ?: $item['url']) ?>" alt="" loading="lazy">
                     <?php endif; ?>
-
-                    <?php if ($item['destacado']): ?>
-                    <div class="galeria-item__star"><i class="fas fa-star"></i></div>
-                    <?php endif; ?>
+                    <?php if ($item['tipo'] === 'video'): ?><div class="galeria-item__play"><i class="fas fa-play"></i></div><?php endif; ?>
+                    <?php if ($es_portada): ?><div class="galeria-item__star" title="Portada del álbum"><i class="fas fa-star"></i></div><?php endif; ?>
                 </div>
 
-                <!-- Info -->
-                <div class="galeria-item__info">
-                    <div class="galeria-item__titulo"><?= htmlspecialchars($item['titulo']) ?></div>
-                    <?php if ($item['descripcion']): ?>
-                    <div class="galeria-item__desc"><?= htmlspecialchars($item['descripcion']) ?></div>
-                    <?php endif; ?>
-                    <form method="POST" action="/admin/galeria" class="galeria-item__actividad">
-                        <?= csrf_field() ?>
-                        <input type="hidden" name="accion"   value="cambiar_actividad">
-                        <input type="hidden" name="sede_id"  value="<?= $sede_sel['id'] ?>">
-                        <input type="hidden" name="item_id"  value="<?= $item['id'] ?>">
-                        <select name="actividad" onchange="this.form.submit()" title="Actividad">
-                            <option value="">Sin actividad</option>
-                            <?php foreach ($actividades as $clave => [$etiqueta]): ?>
-                            <option value="<?= $clave ?>" <?= $item['actividad'] === $clave ? 'selected' : '' ?>><?= htmlspecialchars($etiqueta) ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </form>
-                </div>
+                <?php if ($item['descripcion']): ?>
+                <div class="galeria-item__info"><div class="galeria-item__desc"><?= htmlspecialchars($item['descripcion']) ?></div></div>
+                <?php endif; ?>
 
-                <!-- Acciones -->
                 <div class="galeria-item__acciones">
-                    <!-- Toggle activo -->
-                    <form method="POST" action="/admin/galeria" style="display:inline">
+                    <?php foreach ([
+                        ['portada', 'fa-star', $es_portada ? 'galeria-accion-btn--dorado' : 'galeria-accion-btn--gris', 'Usar de portada', ''],
+                        ['toggle_activo', $item['activo'] ? 'fa-eye' : 'fa-eye-slash', $item['activo'] ? 'galeria-accion-btn--verde' : 'galeria-accion-btn--gris', $item['activo'] ? 'Ocultar del sitio' : 'Mostrar en el sitio', ''],
+                        ['eliminar', 'fa-trash', 'galeria-accion-btn--rojo', 'Eliminar', "return confirm('¿Eliminar? No se puede deshacer.')"],
+                    ] as [$acc, $icono, $clase, $tit, $confirmar]): ?>
+                    <form method="POST" action="/admin/galeria" style="display:inline" <?= $confirmar ? 'onsubmit="' . $confirmar . '"' : '' ?>>
                         <?= csrf_field() ?>
-                        <input type="hidden" name="accion"   value="toggle_activo">
-                        <input type="hidden" name="sede_id"  value="<?= $sede_sel['id'] ?>">
+                        <input type="hidden" name="accion"   value="<?= $acc ?>">
+                        <input type="hidden" name="album_id" value="<?= $album['id'] ?>">
                         <input type="hidden" name="item_id"  value="<?= $item['id'] ?>">
-                        <button type="submit" class="galeria-accion-btn <?= $item['activo'] ? 'galeria-accion-btn--verde' : 'galeria-accion-btn--gris' ?>"
-                                title="<?= $item['activo'] ? 'Desactivar' : 'Activar' ?>">
-                            <i class="fas <?= $item['activo'] ? 'fa-eye' : 'fa-eye-slash' ?>"></i>
-                        </button>
+                        <button type="submit" class="galeria-accion-btn <?= $clase ?>" title="<?= $tit ?>"><i class="fas <?= $icono ?>"></i></button>
                     </form>
-                    <!-- Toggle destacado -->
-                    <form method="POST" action="/admin/galeria" style="display:inline">
-                        <?= csrf_field() ?>
-                        <input type="hidden" name="accion"   value="toggle_destacado">
-                        <input type="hidden" name="sede_id"  value="<?= $sede_sel['id'] ?>">
-                        <input type="hidden" name="item_id"  value="<?= $item['id'] ?>">
-                        <button type="submit" class="galeria-accion-btn <?= $item['destacado'] ? 'galeria-accion-btn--dorado' : 'galeria-accion-btn--gris' ?>"
-                                title="<?= $item['destacado'] ? 'Quitar destacado' : 'Destacar' ?>">
-                            <i class="fas fa-star"></i>
-                        </button>
-                    </form>
-                    <!-- Eliminar -->
-                    <form method="POST" action="/admin/galeria" style="display:inline"
-                          onsubmit="return confirm('¿Eliminar este ítem? Esta acción no se puede deshacer.')">
-                        <?= csrf_field() ?>
-                        <input type="hidden" name="accion"   value="eliminar">
-                        <input type="hidden" name="sede_id"  value="<?= $sede_sel['id'] ?>">
-                        <input type="hidden" name="item_id"  value="<?= $item['id'] ?>">
-                        <button type="submit" class="galeria-accion-btn galeria-accion-btn--rojo" title="Eliminar">
-                            <i class="fas fa-trash"></i>
-                        </button>
-                    </form>
+                    <?php endforeach; ?>
                 </div>
-
             </div>
             <?php endforeach; ?>
         </div>
@@ -366,6 +343,60 @@ $es_admin = $_SESSION['usuario_rol'] === 'admin';
     </div>
 </div><!-- /galeria-panel -->
 <?php endif; ?>
+
+<!-- Modal: nuevo / editar álbum ─────────────────────────────── -->
+<div class="modal-overlay" id="modal-album" style="display:none">
+    <div class="modal">
+        <div class="modal__header">
+            <h3><i class="fas fa-images"></i> <span id="album-titulo-modal">Nuevo álbum</span></h3>
+            <button class="modal__cerrar" type="button" onclick="cerrarAlbum()">&times;</button>
+        </div>
+        <form method="POST" action="/admin/galeria" id="form-album">
+            <?= csrf_field() ?>
+            <input type="hidden" name="accion" value="guardar_album">
+            <input type="hidden" name="album_id" value="">
+            <div class="modal__body">
+                <div class="form-grupo">
+                    <label>Título *</label>
+                    <input type="text" name="titulo" required maxlength="150" placeholder="Ej. Inauguración en La Guaira">
+                </div>
+                <div class="form-grid-2">
+                    <div class="form-grupo">
+                        <label>Ciudad *</label>
+                        <select name="sede_id" required>
+                            <option value="">Elige la ciudad</option>
+                            <?php foreach ($sedes_activas as $s): ?>
+                            <option value="<?= $s['id'] ?>"><?= htmlspecialchars($s['nombre'] . ' · ' . $s['mes']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="form-grupo">
+                        <label>Fecha</label>
+                        <input type="date" name="fecha" value="<?= date('Y-m-d') ?>">
+                    </div>
+                </div>
+                <div class="form-grupo">
+                    <label>Actividad</label>
+                    <select name="actividad">
+                        <option value="">Sin actividad</option>
+                        <?php foreach ($actividades as $clave => [$etiqueta]): ?>
+                        <option value="<?= $clave ?>"><?= htmlspecialchars($etiqueta) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="form-grupo">
+                    <label>Descripción</label>
+                    <textarea name="descripcion" rows="2" maxlength="600" placeholder="Qué pasó ese día, en una o dos líneas"></textarea>
+                </div>
+                <label class="galeria-check-label"><input type="checkbox" name="publicado" value="1" checked> Publicado en el sitio</label>
+            </div>
+            <div class="modal__footer">
+                <button type="button" class="btn btn--outline" onclick="cerrarAlbum()">Cancelar</button>
+                <button type="submit" class="btn btn--verde"><i class="fas fa-save"></i> Guardar</button>
+            </div>
+        </form>
+    </div>
+</div>
 
     </main>
 </div>
@@ -608,6 +639,28 @@ $es_admin = $_SESSION['usuario_rol'] === 'admin';
     font-weight: 600;
     margin-left: .4rem;
 }
+
+/* ── Álbumes ───────────────────────────────────────────────── */
+.alb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 1rem; }
+.alb-card { background: #fff; border-radius: 12px; overflow: hidden; text-decoration: none; color: inherit;
+            box-shadow: 0 1px 3px rgba(0,0,0,.08); transition: transform .15s, box-shadow .15s; }
+.alb-card:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,.1); }
+.alb-card--oculto { opacity: .6; }
+.alb-card__portada { aspect-ratio: 4 / 3; background: #e8f5f0; position: relative;
+                     display: flex; align-items: center; justify-content: center; color: #167a5e; font-size: 2rem; }
+.alb-card__portada img { width: 100%; height: 100%; object-fit: cover; }
+.alb-card__estado { position: absolute; top: .5rem; left: .5rem; background: rgba(0,0,0,.7); color: #fff;
+                    font-size: .7rem; font-weight: 600; padding: .2rem .55rem; border-radius: 999px; }
+.alb-card__info { padding: .75rem .9rem; display: flex; flex-direction: column; gap: .15rem; }
+.alb-card__info strong { font-size: .92rem; color: #1e293b; }
+.alb-card__info span { font-size: .76rem; color: #64748b; }
+.alb-cabecera { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
+.alb-cabecera__txt { flex: 1; min-width: 220px; }
+.alb-cabecera__txt h2 { font-size: 1.2rem; margin: 0; display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.alb-cabecera__txt p { margin: .15rem 0 0; color: #64748b; font-size: .85rem; }
+.alb-cabecera__acciones { display: flex; gap: .5rem; flex-wrap: wrap; }
+.alb-pendientes { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+.alb-pendientes span { flex: 1; }
 </style>
 
 <script>
@@ -694,7 +747,7 @@ function soltarArchivo(e) {
 function actualizarBoton() {
     const esFoto = document.getElementById('tipo-hidden').value === 'foto';
     document.getElementById('btn-subir-texto').textContent =
-        esFoto && cola.length > 1 ? 'Subir ' + cola.length + ' fotos' : 'Guardar';
+        esFoto && cola.length > 1 ? 'Subir ' + cola.length + ' fotos' : 'Subir';
 }
 
 // Achica la foto a MAX_LADO px por el lado más largo y la pasa a JPEG.
@@ -722,6 +775,27 @@ async function comprimir(file) {
     const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', CALIDAD));
     if (!blob || blob.size >= file.size) return file;
     return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
+}
+
+// Miniatura de MINI_LADO px por el lado más largo, para las cuadrículas.
+// La foto grande solo se baja cuando alguien la abre.
+const MINI_LADO = 600;
+async function miniatura(fuente) {
+    let img;
+    try {
+        img = await createImageBitmap(fuente);
+    } catch (e) {
+        return null;
+    }
+    const escala = Math.min(1, MINI_LADO / Math.max(img.width, img.height));
+    const canvas = document.createElement('canvas');
+    canvas.width  = Math.round(img.width * escala);
+    canvas.height = Math.round(img.height * escala);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.75));
 }
 
 document.getElementById('form-subir')?.addEventListener('submit', async e => {
@@ -753,8 +827,10 @@ document.getElementById('form-subir')?.addEventListener('submit', async e => {
             ? 'Subiendo ' + pesoLegible(archivo.size) + '…'
             : pesoLegible(item.file.size) + ' → ' + pesoLegible(archivo.size) + '…';
 
+        const mini  = await miniatura(archivo);
         const datos = new FormData(form);
         datos.append('archivo', archivo);
+        if (mini) datos.append('miniatura', mini, 'miniatura.jpg');
         datos.append('ajax', '1');
 
         let ok = false, msg = '';
@@ -792,4 +868,58 @@ document.getElementById('form-subir')?.addEventListener('submit', async e => {
     boton.disabled = false;
     actualizarBoton();
 });
+
+// ── Miniaturas de fotos subidas antes de que existieran ──────
+document.getElementById('btn-miniaturas')?.addEventListener('click', async e => {
+    const boton = e.currentTarget;
+    const lista = JSON.parse(boton.dataset.pendientes);
+    const form  = document.getElementById('form-subir');
+    boton.disabled = true;
+    let listas = 0;
+    for (const [i, foto] of lista.entries()) {
+        boton.textContent = 'Generando ' + (i + 1) + ' de ' + lista.length + '…';
+        try {
+            const original = await (await fetch(foto.url)).blob();
+            const mini = await miniatura(original);
+            if (!mini) continue;
+            const datos = new FormData();
+            datos.append('_token', form.elements._token.value);
+            datos.append('accion', 'miniatura');
+            datos.append('album_id', form.elements.album_id.value);
+            datos.append('item_id', foto.id);
+            datos.append('miniatura', mini, 'miniatura.jpg');
+            datos.append('ajax', '1');
+            const resp = await fetch('/admin/galeria', { method: 'POST', body: datos });
+            if (resp.ok) listas++;
+        } catch (err) { /* sigue con la próxima */ }
+    }
+    if (listas === lista.length) {
+        location.reload();
+        return;
+    }
+    boton.disabled = false;
+    boton.textContent = 'Reintentar (' + (lista.length - listas) + ' sin miniatura)';
+});
+
+// ── Álbum: crear o editar ────────────────────────────────────
+function abrirAlbum(datos) {
+    const form = document.getElementById('form-album');
+    form.reset();
+    form.elements.album_id.value = '';
+    document.getElementById('album-titulo-modal').textContent = datos ? 'Editar álbum' : 'Nuevo álbum';
+    if (datos) {
+        Object.keys(datos).forEach(campo => {
+            const el = form.elements[campo === 'id' ? 'album_id' : campo];
+            if (!el) return;
+            if (el.type === 'checkbox') el.checked = datos[campo] == 1;
+            else el.value = datos[campo] === null ? '' : datos[campo];
+        });
+    }
+    document.getElementById('modal-album').style.display = 'flex';
+}
+function cerrarAlbum() {
+    document.getElementById('modal-album').style.display = 'none';
+}
+document.querySelectorAll('[data-editar-album]').forEach(b =>
+    b.addEventListener('click', () => abrirAlbum(JSON.parse(b.dataset.editarAlbum))));
 </script>

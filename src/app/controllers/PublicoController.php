@@ -22,26 +22,26 @@ class PublicoController extends Controller {
         $this->render('publico/requisitos', ['titulo' => 'Requisitos']);
     }
 
+    // ── GET /galeria y /galeria?album=ID ──────────────────────
     public function galeria(): void {
-        $db = Database::getConnection();
+        $galeria = new GaleriaModel();
+        $sedes   = Database::getConnection()
+            ->query("SELECT id, nombre, estado, mes, orden, fecha_inicio FROM sedes WHERE activa = 1 ORDER BY orden")
+            ->fetchAll();
 
-        $stmt = $db->query("SELECT id, nombre, estado, mes, orden, fecha_inicio FROM sedes WHERE activa = 1 ORDER BY orden");
-        $sedes = $stmt->fetchAll();
-
-        $stmt2 = $db->query("
-            SELECT m.*, s.nombre AS sede_nombre
-            FROM multimedia m
-            JOIN sedes s ON s.id = m.sede_id
-            WHERE m.activo = 1
-            ORDER BY m.destacado DESC, m.orden ASC, m.id DESC
-        ");
-        $multimedia = $stmt2->fetchAll();
+        $album = isset($_GET['album']) ? $galeria->album((int) $_GET['album'], true) : null;
+        if (isset($_GET['album']) && !$album) {
+            $this->redirigir('/galeria');
+        }
 
         $this->render('publico/galeria', [
-            'titulo'     => 'Galería',
-            'sedes'      => $sedes,
-            'multimedia' => $multimedia,
+            'titulo'      => $album ? $album['titulo'] . ' · Galería' : 'Galería',
+            'sedes'       => $sedes,
             'actividades' => self::ACTIVIDADES_GALERIA,
+            'album'       => $album,
+            // Un álbum sin nada visible no se muestra en el listado
+            'albumes'     => $album ? [] : array_values(array_filter($galeria->albumes(true), fn($a) => $a['fotos'] + $a['videos'] > 0)),
+            'items'       => $album ? $galeria->items((int) $album['id'], true) : [],
         ]);
     }
 
