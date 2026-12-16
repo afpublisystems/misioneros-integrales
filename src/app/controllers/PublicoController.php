@@ -37,6 +37,30 @@ class PublicoController extends Controller {
         // Un álbum sin nada visible no se muestra en el listado
         $albumes = $album ? [] : array_values(array_filter($galeria->albumes(true), fn($a) => $a['fotos'] + $a['videos'] > 0));
 
+        // Un evento es una página con sus álbumes; sin ninguno visible no existe para el público
+        $evento = null;
+        if (isset($_GET['evento'])) {
+            $evento = $galeria->evento((int) $_GET['evento']);
+            $de_evento = $evento ? array_values(array_filter($albumes, fn($a) => $a['evento_id'] == $evento['id'])) : [];
+            if (!$de_evento) {
+                $this->redirigir('/galeria');
+            }
+            usort($de_evento, fn($x, $y) => strcmp((string) $x['fecha'], (string) $y['fecha']) ?: $x['id'] <=> $y['id']);
+            $evento['albumes'] = $de_evento;
+            $evento['fotos']   = array_sum(array_column($de_evento, 'fotos')) + array_sum(array_column($de_evento, 'videos'));
+            $evento['sedes']   = array_values(array_unique(array_column($de_evento, 'sede_nombre')));
+            $fechas = array_filter(array_column($de_evento, 'fecha'));
+            $evento['desde']   = $fechas ? min($fechas) : null;
+            $evento['hasta']   = $fechas ? max($fechas) : null;
+            $con_foto = array_values(array_filter($de_evento, fn($a) => $a['portada_grande']));
+            $evento['portada_grande'] = $con_foto[0]['portada_grande'] ?? null;
+            foreach ($con_foto as $a) {
+                if ($a['destacado']) { $evento['portada_grande'] = $a['portada_grande']; break; }
+            }
+        }
+
+        $ver = in_array($_GET['ver'] ?? '', ['actividad', 'fecha'], true) ? $_GET['ver'] : 'ciudad';
+
         // Arriba va el destacado; si no hay, el más reciente que tenga portada
         $portada = null;
         foreach ($albumes as $a) {
@@ -49,16 +73,18 @@ class PublicoController extends Controller {
         }
 
         $base = APP_DEV ? 'http://' . $_SERVER['HTTP_HOST'] : 'https://misionerosintegrales.com';
-        $ver  = $album ?: $portada;
+        $foto = ($album ?: $evento ?: $portada)['portada_grande'] ?? null;
         $meta = [
             'og:type'        => 'website',
             'og:site_name'   => 'Misioneros Integrales · CNBV-DIME',
-            'og:title'       => $album ? $album['titulo'] : 'Galería del programa Misioneros Integrales',
-            'og:description' => $album
-                ? ($album['descripcion'] ?: 'Fotos del programa en ' . $album['sede_nombre'] . '.')
-                : 'Fotos y videos del programa, ciudad por ciudad.',
-            'og:url'         => $base . '/galeria' . ($album ? '?album=' . $album['id'] : ''),
-            'og:image'       => $ver && $ver['portada_grande'] ? (str_starts_with($ver['portada_grande'], 'http') ? '' : $base) . $ver['portada_grande'] : null,
+            'og:title'       => $album ? $album['titulo'] : ($evento ? $evento['titulo'] : 'Galería del programa Misioneros Integrales'),
+            'og:description' => match (true) {
+                (bool) $album  => $album['descripcion'] ?: 'Fotos del programa en ' . $album['sede_nombre'] . '.',
+                (bool) $evento => $evento['descripcion'] ?: count($evento['albumes']) . ' álbumes del programa en ' . implode(', ', $evento['sedes']) . '.',
+                default        => 'Fotos y videos del programa, ciudad por ciudad.',
+            },
+            'og:url'         => $base . '/galeria' . ($album ? '?album=' . $album['id'] : ($evento ? '?evento=' . $evento['id'] : '')),
+            'og:image'       => $foto ? (str_starts_with($foto, 'http') ? '' : $base) . $foto : null,
         ];
         $meta_extra = '<meta name="twitter:card" content="summary_large_image">' . "
 ";
@@ -68,12 +94,14 @@ class PublicoController extends Controller {
         }
 
         $this->render('publico/galeria', [
-            'titulo'      => $album ? $album['titulo'] . ' · Galería' : 'Galería',
+            'titulo'      => ($album ?: $evento) ? ($album ?: $evento)['titulo'] . ' · Galería' : 'Galería',
             'meta_extra'  => $meta_extra,
             'compartir'   => $meta['og:url'],
             'sedes'       => $sedes,
             'actividades' => self::ACTIVIDADES_GALERIA,
             'album'       => $album,
+            'evento'      => $evento,
+            'ver'         => $ver,
             'albumes'     => $albumes,
             'portada'     => $portada,
             'items'       => $album ? $galeria->items((int) $album['id'], true) : [],

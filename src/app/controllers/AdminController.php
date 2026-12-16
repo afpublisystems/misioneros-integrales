@@ -669,6 +669,7 @@ class AdminController extends Controller {
             'actividades' => self::ACTIVIDADES_GALERIA,
             'sedes'       => $sedes,
             'albumes'     => $galeria->albumes(false),
+            'eventos'     => $galeria->eventos(),
             'album'       => $album,
             'items'       => $album ? $galeria->items((int) $album['id'], false) : [],
             'pendientes'  => $album ? $galeria->sinMiniatura((int) $album['id']) : [],
@@ -705,11 +706,23 @@ class AdminController extends Controller {
             if ($titulo === '' || !$sede_id || !$fecha_ok) {
                 $responder(false, 'El álbum necesita título, ciudad y una fecha válida.');
             }
+            // El evento se puede crear ahí mismo, escribiendo su nombre
+            $evento_id = null;
+            if (($_POST['evento_id'] ?? '') === 'nuevo') {
+                $nombre = trim($_POST['evento_nuevo'] ?? '');
+                if ($nombre === '') {
+                    $responder(false, 'Escribe el nombre del evento nuevo.');
+                }
+                $evento_id = $galeria->guardarEvento(mb_substr($nombre, 0, 150), null);
+            } elseif ($ev = (int) ($_POST['evento_id'] ?? 0)) {
+                $evento_id = $galeria->evento($ev) ? $ev : null;
+            }
             $id = $galeria->guardarAlbum([
                 'titulo'      => mb_substr($titulo, 0, 150),
                 'descripcion' => trim($_POST['descripcion'] ?? '') ?: null,
                 'fecha'       => $fecha ?: null,
                 'sede_id'     => $sede_id,
+                'evento_id'   => $evento_id,
                 'actividad'   => isset(self::ACTIVIDADES_GALERIA[$act]) ? $act : null,
                 'publicado'   => empty($_POST['publicado']) ? 0 : 1,
             ], $album ? $album_id : 0);
@@ -719,6 +732,22 @@ class AdminController extends Controller {
             }
             $this->flash('exito', $album ? 'Álbum actualizado.' : 'Álbum creado.');
             $this->redirigir("/admin/galeria?album={$id}");
+        }
+
+        if ($accion === 'guardar_evento') {
+            $titulo = trim($_POST['titulo'] ?? '');
+            if ($titulo === '') {
+                $responder(false, 'El evento necesita un nombre.');
+            }
+            $galeria->guardarEvento(mb_substr($titulo, 0, 150), trim($_POST['descripcion'] ?? '') ?: null, (int) ($_POST['evento_id'] ?? 0));
+            $this->flash('exito', 'Evento guardado.');
+            $this->redirigir('/admin/galeria#eventos');
+        }
+
+        if ($accion === 'eliminar_evento') {
+            $galeria->eliminarEvento((int) ($_POST['evento_id'] ?? 0));
+            $this->flash('exito', 'Evento eliminado. Sus álbumes siguen en su ciudad.');
+            $this->redirigir('/admin/galeria#eventos');
         }
 
         if ($accion === 'eliminar_album' && $album) {

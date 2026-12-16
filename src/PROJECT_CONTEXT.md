@@ -960,6 +960,20 @@ admin de la galería (`/admin/galeria`) está hecha.
   con `https://misionerosintegrales.com`.
 - **Validación de subida:** MIME real con `finfo`, ≤ 5 MB la foto y ≤ 1 MB la miniatura; nombre aleatorio.
 
+## EVENTOS Y VISTAS DE LA GALERÍA (migración 023)
+
+- **Tabla `galeria_eventos`** (`id`, `titulo`, `descripcion`) y `albumes.evento_id` (FK, `ON DELETE SET NULL`).
+  Un evento junta álbumes de una misma ocasión (prácticas en Carayaca, graduación). Es opcional:
+  el álbum sigue en su ciudad. No hay subálbumes a propósito: un solo nivel es más fácil en el teléfono.
+- **Panel:** botón "Eventos" abre la lista (editar nombre y descripción, eliminar). Al eliminar, los
+  álbumes quedan sueltos. En el modal del álbum, "¿Es parte de un evento?" deja elegir uno o crear
+  uno nuevo escribiendo el nombre (`evento_id = 'nuevo'` + `evento_nuevo`).
+- **Sitio:** `/galeria?ver=ciudad|actividad|fecha` agrupa los mismos álbumes por ciudad (por defecto),
+  por actividad (`ACTIVIDADES_GALERIA`, lo demás en "Otros momentos") o por mes, el más reciente arriba.
+  Dentro de cada grupo, si hay 2 o más álbumes del mismo evento salen en una sola tarjeta que lleva a
+  `/galeria?evento=ID`: cabecera con portada, ciudades, rango de fechas, compartir y sus álbumes por fecha.
+  Un evento sin álbumes visibles redirige a `/galeria`. Un álbum de un evento vuelve al evento.
+
 ## NOTAS TÉCNICAS IMPORTANTES
 
 - **✅ Servidor producción PHP 8.4**: Webempresa corre PHP 8.4. Soporta `match()`, union types, named arguments, `str_contains()`, etc. Sin restricciones de versión.

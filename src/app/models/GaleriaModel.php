@@ -14,7 +14,8 @@ class GaleriaModel extends Model {
     public function albumes(bool $solo_publicados): array {
         $activos = $solo_publicados ? 'AND m.activo = 1' : '';
         return $this->db->query("
-            SELECT a.*, s.nombre AS sede_nombre, s.estado AS sede_estado,
+            SELECT a.*, s.nombre AS sede_nombre, s.estado AS sede_estado, s.orden AS sede_orden,
+                   e.titulo AS evento_titulo,
                    COALESCE(p.thumb_url, p.url) AS portada,
                    CASE WHEN p.tipo = 'foto' THEN p.url ELSE p.thumb_url END AS portada_grande,
                    p.tipo AS portada_tipo,
@@ -22,6 +23,7 @@ class GaleriaModel extends Model {
                    (SELECT COUNT(*) FROM multimedia m WHERE m.album_id = a.id AND m.tipo = 'video' $activos) AS videos
             FROM albumes a
             JOIN sedes s ON s.id = a.sede_id
+            LEFT JOIN galeria_eventos e ON e.id = a.evento_id
             LEFT JOIN multimedia p ON p.id = a.portada_id
             " . ($solo_publicados ? "WHERE a.publicado = 1 AND s.activa = 1" : "") . "
             ORDER BY a.orden, a.fecha IS NULL, a.fecha DESC, a.id DESC
@@ -30,15 +32,46 @@ class GaleriaModel extends Model {
 
     public function album(int $id, bool $solo_publicado): array|false {
         $stmt = $this->db->prepare("
-            SELECT a.*, s.nombre AS sede_nombre, s.estado AS sede_estado,
+            SELECT a.*, s.nombre AS sede_nombre, s.estado AS sede_estado, e.titulo AS evento_titulo,
                    CASE WHEN p.tipo = 'foto' THEN p.url ELSE p.thumb_url END AS portada_grande
             FROM albumes a
             JOIN sedes s ON s.id = a.sede_id
+            LEFT JOIN galeria_eventos e ON e.id = a.evento_id
             LEFT JOIN multimedia p ON p.id = a.portada_id
             WHERE a.id = :id" . ($solo_publicado ? " AND a.publicado = 1 AND s.activa = 1" : "")
         );
         $stmt->execute([':id' => $id]);
         return $stmt->fetch();
+    }
+
+    /** Eventos con cuántos álbumes tienen, el más nuevo primero. */
+    public function eventos(): array {
+        return $this->db->query("
+            SELECT e.*, (SELECT COUNT(*) FROM albumes a WHERE a.evento_id = e.id) AS total_albumes
+            FROM galeria_eventos e ORDER BY e.id DESC
+        ")->fetchAll();
+    }
+
+    public function evento(int $id): array|false {
+        $stmt = $this->db->prepare("SELECT * FROM galeria_eventos WHERE id = :id");
+        $stmt->execute([':id' => $id]);
+        return $stmt->fetch();
+    }
+
+    public function guardarEvento(string $titulo, ?string $descripcion, int $id = 0): int {
+        if ($id) {
+            $this->db->prepare("UPDATE galeria_eventos SET titulo = :t, descripcion = :d WHERE id = :id")
+                     ->execute([':t' => $titulo, ':d' => $descripcion, ':id' => $id]);
+            return $id;
+        }
+        $this->db->prepare("INSERT INTO galeria_eventos (titulo, descripcion) VALUES (:t, :d)")
+                 ->execute([':t' => $titulo, ':d' => $descripcion]);
+        return (int) $this->db->lastInsertId();
+    }
+
+    /** Los álbumes del evento quedan sueltos en su ciudad (ON DELETE SET NULL). */
+    public function eliminarEvento(int $id): void {
+        $this->db->prepare("DELETE FROM galeria_eventos WHERE id = :id")->execute([':id' => $id]);
     }
 
     public function items(int $album_id, bool $solo_activos): array {

@@ -11,9 +11,70 @@ $fecha_txt = function (?string $f, bool $con_dia) use ($meses): string {
     $t = strtotime($f);
     return ($con_dia ? (int) date('j', $t) . ' de ' : '') . $meses[(int) date('n', $t)] . ' ' . date('Y', $t);
 };
+$tarjeta = function (array $a, string $detalle) use ($actividades): void { ?>
+    <a href="/galeria?album=<?= $a['id'] ?>" class="alb-card">
+        <div class="alb-card__portada">
+            <?php if ($a['portada']): ?>
+            <img src="<?= htmlspecialchars($a['portada']) ?>" alt="<?= htmlspecialchars($a['titulo']) ?>" loading="lazy">
+            <?php else: ?>
+            <i class="fas fa-images"></i>
+            <?php endif; ?>
+            <span class="alb-card__conteo">
+                <?php if ($a['fotos']): ?><i class="fas fa-image"></i> <?= (int) $a['fotos'] ?><?php endif; ?>
+                <?php if ($a['videos']): ?>&nbsp;<i class="fas fa-play"></i> <?= (int) $a['videos'] ?><?php endif; ?>
+            </span>
+        </div>
+        <div class="alb-card__info">
+            <h3><?= htmlspecialchars($a['titulo']) ?></h3>
+            <span><?= htmlspecialchars($detalle) ?></span>
+        </div>
+    </a>
+<?php };
 ?>
 
-<?php if (!$album): ?>
+<?php if ($evento): ?>
+<!-- ═══════════════════════════════════════════════
+     UN EVENTO: sus álbumes juntos
+═══════════════════════════════════════════════ -->
+<?php $wa = 'https://wa.me/?text=' . rawurlencode($evento['titulo'] . ' · Misioneros Integrales ' . $compartir); ?>
+<section class="alb-head">
+    <?php if ($evento['portada_grande']): ?>
+    <img class="alb-head__fondo" src="<?= htmlspecialchars($evento['portada_grande']) ?>" alt="">
+    <?php endif; ?>
+    <div class="alb-head__velo"></div>
+    <div class="container alb-head__contenido">
+        <a href="/galeria" class="alb-head__volver"><i class="fas fa-arrow-left"></i> Todos los álbumes</a>
+        <span class="alb-head__tipo"><i class="fas fa-layer-group"></i> Evento</span>
+        <h1><?= htmlspecialchars($evento['titulo']) ?></h1>
+        <p class="alb-head__meta">
+            <span><i class="fas fa-location-dot"></i> <?= htmlspecialchars(implode(', ', $evento['sedes'])) ?></span>
+            <?php if ($evento['desde']): ?>
+            <span><i class="fas fa-calendar"></i> <?= $evento['desde'] === $evento['hasta']
+                ? $fecha_txt($evento['desde'], true)
+                : 'Del ' . (substr($evento['desde'], 0, 7) === substr($evento['hasta'], 0, 7) ? (int) substr($evento['desde'], 8) : $fecha_txt($evento['desde'], true))
+                  . ' al ' . $fecha_txt($evento['hasta'], true) ?></span>
+            <?php endif; ?>
+            <span><i class="fas fa-images"></i> <?= count($evento['albumes']) ?> álbum<?= count($evento['albumes']) === 1 ? '' : 'es' ?> · <?= (int) $evento['fotos'] ?> fotos y videos</span>
+        </p>
+        <?php if ($evento['descripcion']): ?><p class="alb-head__desc"><?= nl2br(htmlspecialchars($evento['descripcion'])) ?></p><?php endif; ?>
+        <div class="alb-head__compartir">
+            <a href="<?= htmlspecialchars($wa) ?>" target="_blank" rel="noopener" class="compartir compartir--wa"><i class="fab fa-whatsapp"></i> Compartir por WhatsApp</a>
+            <button type="button" class="compartir" data-copiar="<?= htmlspecialchars($compartir) ?>"><i class="fas fa-link"></i> <span>Copiar enlace</span></button>
+        </div>
+    </div>
+</section>
+
+<section class="seccion" style="padding-top:2.5rem;">
+    <div class="container">
+        <div class="alb-grid">
+            <?php foreach ($evento['albumes'] as $a) {
+                $tarjeta($a, implode(' · ', array_filter([$a['sede_nombre'], $fecha_txt($a['fecha'], true)])));
+            } ?>
+        </div>
+    </div>
+</section>
+
+<?php elseif (!$album): ?>
 <!-- ═══════════════════════════════════════════════
      PORTADA: el álbum destacado con su foto
 ═══════════════════════════════════════════════ -->
@@ -61,47 +122,116 @@ $fecha_txt = function (?string $f, bool $con_dia) use ($meses): string {
         <?php else: ?>
 
         <?php
-        $por_sede = [];
-        foreach ($sedes as $sede) {
-            $de_sede = array_values(array_filter($albumes, fn($a) => $a['sede_id'] == $sede['id']));
-            if ($de_sede) $por_sede[] = [$sede, $de_sede];
+        // Grupos según la pestaña: cada uno con su marca, título, detalle y álbumes
+        $grupos = [];
+        if ($ver === 'ciudad') {
+            foreach ($sedes as $sede) {
+                $de = array_values(array_filter($albumes, fn($a) => $a['sede_id'] == $sede['id']));
+                if ($de) $grupos[] = [
+                    'id' => 'ciudad-' . $sede['id'], 'marca' => (int) $sede['orden'], 'titulo' => $sede['nombre'],
+                    'detalle' => $sede['estado'] . ' · ' . $sede['mes'] . (!empty($sede['fecha_inicio']) ? ' ' . date('Y', strtotime($sede['fecha_inicio'])) : ''),
+                    'albumes' => $de,
+                ];
+            }
+        } elseif ($ver === 'actividad') {
+            $otros = array_values(array_filter($albumes, fn($a) => empty($actividades[$a['actividad']])));
+            foreach ($actividades as $clave => [$etiqueta, $icono]) {
+                $de = array_values(array_filter($albumes, fn($a) => $a['actividad'] === $clave));
+                if ($de) $grupos[] = ['id' => 'act-' . $clave, 'marca' => '<i class="fas ' . $icono . '"></i>', 'titulo' => $etiqueta, 'albumes' => $de];
+            }
+            if ($otros) $grupos[] = ['id' => 'act-otros', 'marca' => '<i class="fas fa-images"></i>', 'titulo' => 'Otros momentos', 'albumes' => $otros];
+            foreach ($grupos as &$g) {
+                $g['detalle'] = implode(', ', array_unique(array_column($g['albumes'], 'sede_nombre')));
+            }
+            unset($g);
+        } else {
+            $por_fecha = $albumes;
+            usort($por_fecha, fn($x, $y) => ($x['fecha'] === null) <=> ($y['fecha'] === null) ?: strcmp((string) $y['fecha'], (string) $x['fecha']) ?: $y['id'] <=> $x['id']);
+            foreach ($por_fecha as $a) {
+                $mes = $a['fecha'] ? substr($a['fecha'], 0, 7) : 'sin-fecha';
+                if (!isset($grupos[$mes])) {
+                    $grupos[$mes] = [
+                        'id' => 'mes-' . $mes, 'marca' => '<i class="fas fa-calendar"></i>',
+                        'titulo' => $a['fecha'] ? ucfirst($fecha_txt($a['fecha'], false)) : 'Sin fecha', 'albumes' => [],
+                    ];
+                }
+                $grupos[$mes]['albumes'][] = $a;
+            }
+            $grupos = array_values($grupos);
+            foreach ($grupos as &$g) {
+                $g['detalle'] = implode(', ', array_unique(array_column($g['albumes'], 'sede_nombre')));
+            }
+            unset($g);
         }
+
+        // Dentro de un grupo, los álbumes de un mismo evento van juntos en una tarjeta
+        $tarjetas = function (array $de) {
+            $por_evento = [];
+            foreach ($de as $a) if ($a['evento_id']) $por_evento[$a['evento_id']][] = $a;
+            $salida = [];
+            foreach ($de as $a) {
+                $ev = $a['evento_id'];
+                if ($ev && count($por_evento[$ev]) > 1) {
+                    if (isset($salida['ev' . $ev])) continue;
+                    $salida['ev' . $ev] = ['evento', $por_evento[$ev]];
+                } else {
+                    $salida[] = ['album', $a];
+                }
+            }
+            return $salida;
+        };
+        $vistas = ['ciudad' => ['Por ciudad', 'fa-location-dot'], 'actividad' => ['Por actividad', 'fa-shapes'], 'fecha' => ['Por fecha', 'fa-calendar']];
         ?>
-        <?php if (count($por_sede) > 1): ?>
-        <nav class="gal-saltos" aria-label="Ciudades">
-            <?php foreach ($por_sede as [$sede]): ?>
-            <a href="#ciudad-<?= $sede['id'] ?>"><?= htmlspecialchars($sede['nombre']) ?></a>
+        <nav class="gal-vistas" id="albumes" aria-label="Cómo ver los álbumes">
+            <?php foreach ($vistas as $clave => [$etiqueta, $icono]): ?>
+            <a href="/galeria<?= $clave === 'ciudad' ? '' : '?ver=' . $clave ?>#albumes" class="<?= $ver === $clave ? 'activa' : '' ?>"
+               <?= $ver === $clave ? 'aria-current="page"' : '' ?>><i class="fas <?= $icono ?>"></i> <?= $etiqueta ?></a>
+            <?php endforeach; ?>
+        </nav>
+
+        <?php if (count($grupos) > 1): ?>
+        <nav class="gal-saltos" aria-label="Saltar a">
+            <?php foreach ($grupos as $g): ?>
+            <a href="#<?= $g['id'] ?>"><?= htmlspecialchars($g['titulo']) ?></a>
             <?php endforeach; ?>
         </nav>
         <?php endif; ?>
 
-        <?php foreach ($por_sede as [$sede, $de_sede]): ?>
-        <section class="gal-ciudad" id="ciudad-<?= $sede['id'] ?>">
+        <?php foreach ($grupos as $g): ?>
+        <section class="gal-ciudad" id="<?= $g['id'] ?>">
             <header class="gal-ciudad__cab">
-                <span class="gal-ciudad__num"><?= (int) $sede['orden'] ?></span>
+                <span class="gal-ciudad__num"><?= $g['marca'] ?></span>
                 <div>
-                    <h2><?= htmlspecialchars($sede['nombre']) ?></h2>
-                    <p><?= htmlspecialchars($sede['estado']) ?> · <?= htmlspecialchars($sede['mes']) ?><?= !empty($sede['fecha_inicio']) ? ' ' . date('Y', strtotime($sede['fecha_inicio'])) : '' ?></p>
+                    <h2><?= htmlspecialchars($g['titulo']) ?></h2>
+                    <p><?= htmlspecialchars($g['detalle']) ?></p>
                 </div>
             </header>
             <div class="alb-grid">
-                <?php foreach ($de_sede as $a): ?>
-                <a href="/galeria?album=<?= $a['id'] ?>" class="alb-card">
+                <?php foreach ($tarjetas($g['albumes']) as [$tipo, $dato]):
+                    if ($tipo === 'album') {
+                        $tarjeta($dato, implode(' · ', array_filter([
+                            $ver === 'ciudad' ? null : $dato['sede_nombre'],
+                            $fecha_txt($dato['fecha'], true),
+                            $ver === 'actividad' ? null : ($actividades[$dato['actividad']][0] ?? null),
+                        ])));
+                        continue;
+                    }
+                    usort($dato, fn($x, $y) => strcmp((string) $x['fecha'], (string) $y['fecha']) ?: $x['id'] <=> $y['id']);
+                    $con_portada = array_values(array_filter($dato, fn($a) => $a['portada']));
+                    $total = array_sum(array_column($dato, 'fotos')) + array_sum(array_column($dato, 'videos')); ?>
+                <a href="/galeria?evento=<?= $dato[0]['evento_id'] ?>" class="alb-card alb-card--evento">
                     <div class="alb-card__portada">
-                        <?php if ($a['portada']): ?>
-                        <img src="<?= htmlspecialchars($a['portada']) ?>" alt="<?= htmlspecialchars($a['titulo']) ?>" loading="lazy">
+                        <?php if ($con_portada): ?>
+                        <img src="<?= htmlspecialchars($con_portada[0]['portada']) ?>" alt="<?= htmlspecialchars($dato[0]['evento_titulo']) ?>" loading="lazy">
                         <?php else: ?>
-                        <i class="fas fa-images"></i>
+                        <i class="fas fa-layer-group"></i>
                         <?php endif; ?>
-                        <span class="alb-card__conteo">
-                            <?php if ($a['fotos']): ?><i class="fas fa-image"></i> <?= (int) $a['fotos'] ?><?php endif; ?>
-                            <?php if ($a['videos']): ?>&nbsp;<i class="fas fa-play"></i> <?= (int) $a['videos'] ?><?php endif; ?>
-                        </span>
+                        <span class="alb-card__evento"><i class="fas fa-layer-group"></i> <?= count($dato) ?> álbumes</span>
+                        <span class="alb-card__conteo"><i class="fas fa-image"></i> <?= $total ?></span>
                     </div>
                     <div class="alb-card__info">
-                        <h3><?= htmlspecialchars($a['titulo']) ?></h3>
-                        <span><?= $a['fecha'] ? $fecha_txt($a['fecha'], true) : '' ?>
-                            <?= !empty($actividades[$a['actividad']]) ? ($a['fecha'] ? ' · ' : '') . htmlspecialchars($actividades[$a['actividad']][0]) : '' ?></span>
+                        <h3><?= htmlspecialchars($dato[0]['evento_titulo']) ?></h3>
+                        <span><?= htmlspecialchars(implode(' · ', array_map(fn($a) => $a['titulo'], array_slice($dato, 0, 3))) . (count($dato) > 3 ? '…' : '')) ?></span>
                     </div>
                 </a>
                 <?php endforeach; ?>
@@ -172,7 +302,11 @@ $fecha_txt = function (?string $f, bool $con_dia) use ($meses): string {
     <?php endif; ?>
     <div class="alb-head__velo"></div>
     <div class="container alb-head__contenido">
+        <?php if ($album['evento_id']): ?>
+        <a href="/galeria?evento=<?= $album['evento_id'] ?>" class="alb-head__volver"><i class="fas fa-arrow-left"></i> <?= htmlspecialchars($album['evento_titulo']) ?></a>
+        <?php else: ?>
         <a href="/galeria" class="alb-head__volver"><i class="fas fa-arrow-left"></i> Todos los álbumes</a>
+        <?php endif; ?>
         <h1><?= htmlspecialchars($album['titulo']) ?></h1>
         <p class="alb-head__meta">
             <span><i class="fas fa-location-dot"></i> <?= htmlspecialchars($album['sede_nombre'] . ', ' . $album['sede_estado']) ?></span>
@@ -360,7 +494,21 @@ document.querySelector('[data-copiar]')?.addEventListener('click', async e => {
 .gal-portada__album span { font-size: .85rem; color: rgba(255,255,255,.85); }
 .gal-portada__ver { margin-top: .4rem; font-weight: 700; color: white !important; }
 
-/* ── Saltos a cada ciudad ─────────────────────────────── */
+/* ── Pestañas: por ciudad, actividad o fecha ──────────── */
+.gal-vistas { display: inline-flex; gap: .25rem; padding: .3rem; background: #eef3f1; border-radius: 2rem; margin-bottom: 1.25rem;
+              max-width: 100%; overflow-x: auto; scrollbar-width: none; scroll-margin-top: 90px; }
+.gal-vistas a { flex-shrink: 0; display: inline-flex; align-items: center; gap: .45rem; padding: .55rem 1.15rem; border-radius: 2rem;
+                font-size: .88rem; font-weight: 700; color: #475569; text-decoration: none; transition: background .2s, color .2s; }
+.gal-vistas a:hover { color: var(--verde-dark); }
+.gal-vistas a.activa { background: var(--verde); color: white; box-shadow: 0 2px 10px rgba(15,90,69,.25); }
+.gal-vistas i { font-size: .8rem; }
+@media (max-width: 520px) {
+    .gal-vistas { display: flex; width: 100%; }
+    .gal-vistas a { flex: 1; justify-content: center; padding: .55rem .3rem; font-size: .8rem; white-space: nowrap; }
+    .gal-vistas i { display: none; }
+}
+
+/* ── Saltos a cada grupo ──────────────────────────────── */
 .gal-saltos { display: flex; gap: .5rem; overflow-x: auto; padding-bottom: .25rem; margin-bottom: 2rem; scrollbar-width: none; }
 .gal-saltos a { flex-shrink: 0; background: white; border: 2px solid #e2e8f0; color: #475569; padding: .45rem 1.05rem;
                 border-radius: 2rem; font-size: .82rem; font-weight: 600; text-decoration: none; transition: all .2s; }
@@ -397,6 +545,19 @@ document.querySelector('[data-copiar]')?.addEventListener('click', async e => {
 .alb-card__info h3 { font-size: 1.05rem; color: var(--verde-dark); margin: 0 0 .3rem; line-height: 1.3; }
 .alb-card__info span { font-size: .8rem; color: #64748b; }
 
+/* Un evento: tarjeta con otras dos asomando detrás, como un paquete de fotos */
+.alb-card--evento { overflow: visible; position: relative; z-index: 0; margin-top: 10px; }
+.alb-card--evento::before, .alb-card--evento::after {
+    content: ''; position: absolute; left: 10px; right: 10px; top: -6px; height: 40px; border-radius: 1rem 1rem 0 0;
+    background: #cfe3da; z-index: -1;
+}
+.alb-card--evento::after { left: 20px; right: 20px; top: -11px; background: #e4efea; z-index: -2; }
+.alb-card--evento .alb-card__portada { border-radius: 1rem 1rem 0 0; }
+.alb-card__evento {
+    position: absolute; left: .75rem; top: .75rem; background: var(--dorado); color: #1a2530;
+    font-size: .72rem; font-weight: 800; padding: .3rem .7rem; border-radius: 2rem;
+}
+
 /* ── Cabecera de un álbum ─────────────────────────────── */
 .alb-head { position: relative; overflow: hidden; background: #0f5a45; color: white; }
 .alb-head__fondo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -404,6 +565,9 @@ document.querySelector('[data-copiar]')?.addEventListener('click', async e => {
 .alb-head__contenido { position: relative; z-index: 1; padding-top: 3.5rem; padding-bottom: 2.25rem; }
 .alb-head__volver { color: rgba(255,255,255,.85); font-size: .85rem; text-decoration: none; }
 .alb-head__volver:hover { color: white; }
+.alb-head__tipo { display: block; width: fit-content; margin-top: 1rem; font-size: .72rem; font-weight: 800; letter-spacing: .12em;
+                  text-transform: uppercase; color: #1a2530; background: var(--dorado); padding: .3rem .8rem; border-radius: 2rem; }
+.alb-head__tipo + h1 { margin-top: .6rem; }
 .alb-head h1 { font-size: clamp(1.8rem, 4.5vw, 2.8rem); font-weight: 900; margin: 1rem 0 .6rem; color: white; max-width: 820px;
                text-shadow: 0 2px 16px rgba(0,0,0,.3); }
 .alb-head__meta { display: flex; flex-wrap: wrap; gap: .4rem 1.25rem; font-size: .9rem; color: rgba(255,255,255,.9); margin: 0; }

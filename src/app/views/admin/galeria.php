@@ -20,6 +20,9 @@ $es_admin = $_SESSION['usuario_rol'] === 'admin';
     <button type="button" class="btn btn--verde" onclick="abrirAlbum(null)">
         <i class="fas fa-plus"></i> Nuevo álbum
     </button>
+    <button type="button" class="btn btn--outline" onclick="alternarEventos()">
+        <i class="fas fa-layer-group"></i> Eventos
+    </button>
     <?php if ($es_admin): ?>
     <button type="button" class="btn btn--outline" onclick="alternarCiudades()">
         <i class="fas fa-city"></i> Editar ciudades
@@ -34,6 +37,80 @@ $es_admin = $_SESSION['usuario_rol'] === 'admin';
     <?= htmlspecialchars($flash['msg']) ?>
 </div>
 <?php endif; ?>
+
+<!-- Eventos: juntan álbumes de una misma ocasión ──────────── -->
+<section class="admin-panel" id="panel-eventos" hidden style="margin-bottom:1.5rem">
+    <div class="admin-panel__header">
+        <h2><i class="fas fa-layer-group"></i> Eventos</h2>
+        <button type="button" class="btn btn--sm btn--verde" onclick="abrirEvento(null)">
+            <i class="fas fa-plus"></i> Nuevo evento
+        </button>
+    </div>
+    <p class="ciudades-nota">
+        Un evento junta varios álbumes de una misma ocasión, por ejemplo las 4 semanas de prácticas en Carayaca.
+        En el sitio salen juntos en una sola tarjeta. Cada álbum se mete en su evento desde <strong>Editar</strong>.
+    </p>
+    <?php if (empty($eventos)): ?>
+    <p class="ciudades-nota" style="padding-bottom:1.25rem">Todavía no hay eventos.</p>
+    <?php else: ?>
+    <div class="tabla-wrap">
+        <table class="tabla">
+            <thead><tr><th>Evento</th><th>Álbumes</th><th></th></tr></thead>
+            <tbody>
+            <?php foreach ($eventos as $ev): ?>
+            <tr>
+                <td><strong><?= htmlspecialchars($ev['titulo']) ?></strong>
+                    <?php if ($ev['descripcion']): ?><br><small style="color:#64748b"><?= htmlspecialchars(mb_strimwidth($ev['descripcion'], 0, 110, '…')) ?></small><?php endif; ?></td>
+                <td><?= (int) $ev['total_albumes'] ?></td>
+                <td style="white-space:nowrap;text-align:right">
+                    <a href="/galeria?evento=<?= $ev['id'] ?>" target="_blank" class="btn btn--sm btn--outline" title="Ver en el sitio"><i class="fas fa-up-right-from-square"></i></a>
+                    <button type="button" class="btn btn--sm btn--outline" title="Editar"
+                            data-evento="<?= htmlspecialchars(json_encode(['id' => $ev['id'], 'titulo' => $ev['titulo'], 'descripcion' => $ev['descripcion']], JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') ?>">
+                        <i class="fas fa-pen"></i>
+                    </button>
+                    <form method="POST" action="/admin/galeria" style="display:inline"
+                          onsubmit="return confirm('¿Eliminar el evento «<?= htmlspecialchars(addslashes($ev['titulo']), ENT_QUOTES) ?>»? Sus álbumes y fotos no se borran, siguen en su ciudad.')">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="accion" value="eliminar_evento">
+                        <input type="hidden" name="evento_id" value="<?= $ev['id'] ?>">
+                        <button type="submit" class="btn btn--sm btn--outline" title="Eliminar"><i class="fas fa-trash"></i></button>
+                    </form>
+                </td>
+            </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+    <?php endif; ?>
+</section>
+
+<div class="modal-overlay" id="modal-evento" style="display:none" onclick="if (event.target === this) cerrarEvento()">
+    <div class="modal" style="max-width:520px">
+        <div class="modal__header">
+            <h3><i class="fas fa-layer-group"></i> <span id="evento-titulo-modal">Nuevo evento</span></h3>
+            <button type="button" class="modal__cerrar" onclick="cerrarEvento()">&times;</button>
+        </div>
+        <form method="POST" action="/admin/galeria" id="form-evento">
+            <?= csrf_field() ?>
+            <input type="hidden" name="accion" value="guardar_evento">
+            <input type="hidden" name="evento_id" value="">
+            <div class="modal__body">
+                <div class="form-grupo">
+                    <label>Nombre *</label>
+                    <input type="text" name="titulo" required maxlength="150" placeholder="Ej. Prácticas en Carayaca">
+                </div>
+                <div class="form-grupo">
+                    <label>De qué se trató</label>
+                    <textarea name="descripcion" rows="3" maxlength="600" placeholder="Sale arriba del evento en el sitio"></textarea>
+                </div>
+            </div>
+            <div class="modal__footer">
+                <button type="button" class="btn btn--outline" onclick="cerrarEvento()">Cancelar</button>
+                <button type="submit" class="btn btn--verde"><i class="fas fa-save"></i> Guardar</button>
+            </div>
+        </form>
+    </div>
+</div>
 
 <?php if ($es_admin): ?>
 <!-- Ciudades del itinerario ─────────────────────────────────── -->
@@ -196,6 +273,7 @@ $conteo = fn($a) => (int) $a['fotos'] . ' foto' . ($a['fotos'] == 1 ? '' : 's')
                 <div class="alb-card__marcas">
                     <?php if ($a['destacado']): ?><span class="marca marca--dorada"><i class="fas fa-star"></i> Destacado</span><?php endif; ?>
                     <?php if (!$a['publicado']): ?><span class="marca"><i class="fas fa-eye-slash"></i> No publicado</span><?php endif; ?>
+                    <?php if ($a['evento_titulo']): ?><span class="marca"><i class="fas fa-layer-group"></i> <?= htmlspecialchars(mb_strimwidth($a['evento_titulo'], 0, 28, '…')) ?></span><?php endif; ?>
                 </div>
                 <span class="alb-card__asa" title="Arrastra para ordenar"><i class="fas fa-grip-vertical"></i></span>
             </div>
@@ -220,10 +298,11 @@ $conteo = fn($a) => (int) $a['fotos'] . ' foto' . ($a['fotos'] == 1 ? '' : 's')
             <?php if (!$album['publicado']): ?><span class="marca marca--gris"><i class="fas fa-eye-slash"></i> No publicado</span><?php endif; ?>
         </h2>
         <p><?= htmlspecialchars($album['sede_nombre']) ?> · <?= $fecha_larga($album['fecha']) ?>
-           <?= $album['actividad'] ? ' · ' . htmlspecialchars($actividades[$album['actividad']][0] ?? '') : '' ?></p>
+           <?= $album['actividad'] ? ' · ' . htmlspecialchars($actividades[$album['actividad']][0] ?? '') : '' ?>
+           <?php if ($album['evento_titulo']): ?> · <i class="fas fa-layer-group"></i> <?= htmlspecialchars($album['evento_titulo']) ?><?php endif; ?></p>
     </div>
     <div class="alb-cabecera__acciones">
-        <button type="button" class="btn btn--outline btn--sm" data-editar-album="<?= htmlspecialchars(json_encode(array_intersect_key($album, array_flip(['id', 'titulo', 'descripcion', 'fecha', 'sede_id', 'actividad', 'publicado']))), ENT_QUOTES) ?>">
+        <button type="button" class="btn btn--outline btn--sm" data-editar-album="<?= htmlspecialchars(json_encode(array_intersect_key($album, array_flip(['id', 'titulo', 'descripcion', 'fecha', 'sede_id', 'evento_id', 'actividad', 'publicado']))), ENT_QUOTES) ?>">
             <i class="fas fa-pen"></i> Editar
         </button>
         <form method="POST" action="/admin/galeria" style="display:inline">
@@ -389,6 +468,17 @@ $conteo = fn($a) => (int) $a['fotos'] . ' foto' . ($a['fotos'] == 1 ? '' : 's')
                         <option value="<?= $clave ?>"><?= htmlspecialchars($etiqueta) ?></option>
                         <?php endforeach; ?>
                     </select>
+                </div>
+                <div class="form-grupo">
+                    <label>¿Es parte de un evento?</label>
+                    <select name="evento_id" data-evento-select>
+                        <option value="">No, va suelto en su ciudad</option>
+                        <?php foreach ($eventos as $ev): ?>
+                        <option value="<?= $ev['id'] ?>"><?= htmlspecialchars($ev['titulo']) ?></option>
+                        <?php endforeach; ?>
+                        <option value="nuevo">+ Crear un evento nuevo…</option>
+                    </select>
+                    <input type="text" name="evento_nuevo" maxlength="150" placeholder="Nombre del evento, ej. Prácticas en Carayaca" data-evento-nuevo hidden style="margin-top:.5rem">
                 </div>
                 <div class="form-grupo">
                     <label>Cuéntalo en dos líneas</label>
@@ -746,11 +836,40 @@ function abrirAlbum(datos) {
             else el.value = datos[campo] === null ? '' : datos[campo];
         });
     }
+    form.querySelector('[data-evento-nuevo]').hidden = true;
     document.getElementById('modal-album').style.display = 'flex';
 }
 function cerrarAlbum() {
     document.getElementById('modal-album').style.display = 'none';
 }
+document.querySelector('[data-evento-select]').addEventListener('change', e => {
+    const nuevo = e.target.form.querySelector('[data-evento-nuevo]');
+    nuevo.hidden = e.target.value !== 'nuevo';
+    nuevo.required = !nuevo.hidden;
+    if (!nuevo.hidden) nuevo.focus();
+});
+
+function alternarEventos() {
+    const panel = document.getElementById('panel-eventos');
+    panel.hidden = !panel.hidden;
+    if (!panel.hidden) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+if (location.hash === '#eventos') document.getElementById('panel-eventos').hidden = false;
+function abrirEvento(datos) {
+    const form = document.getElementById('form-evento');
+    form.reset();
+    form.elements.evento_id.value = datos ? datos.id : '';
+    form.elements.titulo.value = datos ? datos.titulo : '';
+    form.elements.descripcion.value = datos && datos.descripcion ? datos.descripcion : '';
+    document.getElementById('evento-titulo-modal').textContent = datos ? 'Editar evento' : 'Nuevo evento';
+    document.getElementById('modal-evento').style.display = 'flex';
+}
+function cerrarEvento() {
+    document.getElementById('modal-evento').style.display = 'none';
+}
+document.querySelectorAll('[data-evento]').forEach(b =>
+    b.addEventListener('click', () => abrirEvento(JSON.parse(b.dataset.evento))));
+
 document.querySelectorAll('[data-editar-album]').forEach(b =>
     b.addEventListener('click', () => abrirAlbum(JSON.parse(b.dataset.editarAlbum))));
 
